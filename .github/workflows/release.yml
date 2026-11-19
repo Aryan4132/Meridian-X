@@ -364,7 +364,11 @@ jobs:
       - name: Upload APK to Release
         run: |
           APK_FILE=$(find . -name "*.apk" | head -n 1)
+          if [ -z "$APK_FILE" ]; then echo "::error::No APK found in artifact"; exit 1; fi
           echo "Found APK at: $APK_FILE"
-          gh release upload "${{ github.ref_name }}" "$APK_FILE" --clobber --repo "${{ github.repository }}"
+          # Versioned asset name, e.g. meridian-x_mobile-v0.1.8.apk
+          RELEASE_APK="meridian-x_mobile-${{ github.ref_name }}.apk"
+          cp "$APK_FILE" "$RELEASE_APK"
+          gh release upload "${{ github.ref_name }}" "$RELEASE_APK" --clobber --repo "${{ github.repository }}"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

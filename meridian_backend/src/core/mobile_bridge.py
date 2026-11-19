@@ -248,22 +248,14 @@ class MobileConnectionManager:
             return {"type": "pong", "timestamp": time.time(), "telemetry": collect_telemetry()}
             
         elif msg_type == "command":
-            secret = data.get("secret", "")
-            from src.core.p2p import verify_mobile_pairing_secret
-            if not secret or not verify_mobile_pairing_secret(secret):
-                return {
-                    "type": "command_error",
-                    "status": "unauthorized",
-                    "error": "Invalid or missing pairing secret."
-                }
-            command = data.get("command", "")
+            # Non-empty commands are converted to user_prompt and streamed by
+            # the WebSocket route before reaching here; only empty ones arrive.
             return {
-                "type": "command_ack",
-                "command": command,
-                "status": "received",
-                "response": f"echo: {command}"
+                "type": "command_error",
+                "status": "empty",
+                "error": "Command text is empty.",
             }
-            
+
         return {
             "type": "ack",
             "received": data

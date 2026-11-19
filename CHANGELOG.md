@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Real voice mode (Android speech recognition + text-to-speech), real RAM figures and real ping.
 - Removed fake features: canned on-device replies (now an honest "not available"), the camera "vision scanner", and the made-up search/battery tool runner.
 - Fixed stale-socket events: a late close from a replaced connection no longer marks a new one disconnected.
+- Phone `command` messages run as agent requests through the safety gate. They used to echo back.
 - Upgraded `web_socket_channel` to 3.x and `speech_to_text` to 7.x (6.x used `jcenter()`, which Gradle 9 removed).
 
 ### Fixed
@@ -31,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - About 250 silent `except: pass` blocks now log at debug level.
 - The backend console handles emoji on Windows (UTF-8 output).
 - Runtime data (`src/data/`) is no longer tracked in git.
+- Release workflow uploads the APK as `meridian-x_mobile-<tag>.apk` and fails if no APK was built.
 - `bump_version.py` also updates `system.py`, `pyproject.toml`, `NavRail.tsx`, `PROJECT_CONTEXT.md` and the Flutter version.
 
 ---

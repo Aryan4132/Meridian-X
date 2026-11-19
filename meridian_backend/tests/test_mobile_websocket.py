@@ -46,7 +46,7 @@ def test_network_endpoints_api():
     assert "hostname" in data
 
 
-def test_mobile_websocket_handshake_and_echo():
+def test_mobile_websocket_handshake_and_command(monkeypatch):
     """Verify full-duplex WebSocket connection, handshake ACK, ping/pong, and echo response."""
     client = TestClient(app)
     
@@ -65,15 +65,29 @@ def test_mobile_websocket_handshake_and_echo():
         ping_resp = json.loads(ping_resp_str)
         assert ping_resp["type"] == "pong"
 
-        # 3. Send command (hello from phone)
-        from src.core.p2p import _bootstrap_p2p_token
-        secret = os.environ.get("P2P_SECRET_TOKEN", "") or _bootstrap_p2p_token()
-        websocket.send_text(json.dumps({"type": "command", "command": "hello from phone", "secret": secret}))
-        cmd_resp_str = websocket.receive_text()
-        cmd_resp = json.loads(cmd_resp_str)
-        assert cmd_resp["type"] == "command_ack"
-        assert cmd_resp["command"] == "hello from phone"
-        assert "echo: hello from phone" in cmd_resp["response"]
+        # 3. A command runs through the agent loop (not an echo)
+        from src.core import loop as loop_module
+        seen_prompts = []
+
+        async def fake_loop(prompt, brain_model, ollama_host, **kwargs):
+            seen_prompts.append(prompt)
+            yield 'event: final\ndata: {"chat": "done: hello from phone"}\n\n'
+
+        monkeypatch.setattr(loop_module, "run_react_agent_loop", fake_loop)
+        websocket.send_text(json.dumps({"type": "command", "command": "hello from phone"}))
+        reply = None
+        for _ in range(10):
+            msg = json.loads(websocket.receive_text())
+            if msg["type"] == "agent_reply":
+                reply = msg
+                break
+        assert reply is not None and reply["content"] == "done: hello from phone"
+        assert seen_prompts == ["hello from phone"]
+
+        # 4. An empty command is rejected, not echoed
+        websocket.send_text(json.dumps({"type": "command", "command": "  "}))
+        err = json.loads(websocket.receive_text())
+        assert err["type"] == "command_error"
 
 
 def test_mobile_websocket_broadcast():

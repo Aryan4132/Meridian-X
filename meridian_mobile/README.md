@@ -12,7 +12,6 @@ Android companion for Meridian-X. It works on its own with your cloud API keys, 
 ## Not yet
 
 - **On-device inference**: downloaded models can't be run on the phone yet; the app says so.
-- **Desktop "commands"**: they only echo back for now.
 
 ## Build
 

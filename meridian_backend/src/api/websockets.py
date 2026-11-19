@@ -36,6 +36,11 @@ async def mobile_websocket_endpoint(websocket: WebSocket, device_id: Optional[st
                 payload = json.loads(raw_text)
             except Exception:
                 payload = {"type": "text_message", "content": raw_text}
+            if isinstance(payload, dict) and payload.get("type") == "command":
+                # A phone "command" runs as an agent request, so it goes through
+                # the same safety gate (and phone approvals) as a typed prompt.
+                text = str(payload.get("command") or payload.get("content") or "")
+                payload = {"type": "user_prompt", "content": text}
             if is_streaming_request(payload):
                 await websocket.send_text(json.dumps({"type": "ack", "received": "user_prompt"}))
                 asyncio.create_task(

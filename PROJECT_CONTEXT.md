@@ -192,7 +192,7 @@
 - **Desktop companion**: QR pairing (`lib/core/pairing_uri.dart`, `lib/views/qr_scan_screen.dart`) parses `meridian://pair?url=…&token=…`. Prompts go over `/ws` as `user_prompt`; the backend streams `thought_step` / `agent_reply`, forwards safety-gate `confirmation_request`s, and accepts `confirmation_response` only for confirmations it sent to that same socket. The app shows them as Approve/Reject cards (`lib/views/approval_card.dart`).
 - **Voice mode** (`lib/providers/voice_orb_provider.dart`): Android speech recognition with live transcript and sound levels → selected engine → spoken reply via `flutter_tts`.
 - **Telemetry**: RAM from `/proc/meminfo`; ping is the measured WebSocket round trip.
-- **Not yet real**: desktop `command` messages only echo back (`mobile_bridge.py`).
+- **Commands**: a `command` message is run as an agent request (same pipeline and safety gate as `user_prompt`), not executed as a raw shell command.
 - **Tests**: 54 Flutter tests, including local HTTP/WebSocket servers that exercise downloads, every provider's request format, model lists and the approval round trip.
 - **Artifact**: `flutter build apk --release` → `build/app/outputs/flutter-apk/app-release.apk` (~68 MB, debug-signed unless `android/key.properties` exists). `executables/` is gitignored; publish APKs through GitHub Releases.
 
@@ -447,7 +447,7 @@ Meridian-X/
 │   │   └── components/           # UI Controls & Overlays
 │   │       ├── ServerConnectionModal.tsx # Multi-Backend URL Switcher
 │   │       └── CommandPalette.tsx        # Global Action Launcher
-├── executables/                  # Pre-Compiled Standalone Release Packages
+├── executables/                  # Local build output only (gitignored); releases are built by CI on v* tags
 │   └── meridian-x_mobile.apk     # Standalone Android Debug/Release APK (157.9 MB)
 ├── meridian_mobile/              # Flutter Standalone & Companion App (Android/iOS/macOS/Linux/Windows)
 │   ├── android/                  # Android Gradle Project & App Manifest with Logo Mipmaps
