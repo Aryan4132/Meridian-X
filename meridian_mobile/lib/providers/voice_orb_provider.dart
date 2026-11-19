@@ -6,6 +6,7 @@ import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../core/app_permissions.dart';
 import '../core/model_engines.dart';
+import '../models/ram_telemetry.dart';
 import 'agent_chat_provider.dart';
 
 enum OrbListeningState { idle, listening, processing, speaking }
@@ -186,7 +187,8 @@ class VoiceOrbNotifier extends StateNotifier<VoiceOrbState> {
 
   Future<void> _submit(String text) async {
     state = state.copyWith(state: OrbListeningState.processing, amplitude: 0.3);
-    final engine = _ref.read(engineManagerProvider).buildEngine();
+    final engine = _ref.read(engineManagerProvider).buildEngine(
+        contextLength: _ref.read(ramTelemetryProvider).selectedContextLength);
     final chat = _ref.read(agentChatProvider.notifier);
     _messageCountAtSubmit = _ref.read(agentChatProvider).messages.length + 1; // + the user's message
     final viaDesktop = engine.engineType == ModelEngineType.desktopBridge;

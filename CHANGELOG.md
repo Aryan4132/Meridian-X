@@ -22,7 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GGUF downloads are verified (size + header) and stored in app storage. Failures show an error instead of writing a fake file. Fresh installs no longer claim a model is downloaded.
 - Real QR pairing scanner, and desktop approval requests shown on the phone as Approve / Reject cards.
 - Real voice mode (Android speech recognition + text-to-speech), real RAM figures and real ping.
-- Removed fake features: canned on-device replies (now an honest "not available"), the camera "vision scanner", and the made-up search/battery tool runner.
+- On-device inference works. Downloaded GGUF models run offline on the phone with llama.cpp (`llamadart` 0.17.5, MIT, CPU backend, arm64 and x86_64). Tokens stream in from a worker isolate, the model's own chat template and earlier turns are used, the context size follows the Models tab slider, and the model is loaded once and freed when you switch. The universal APK grows by about 42 MB.
+- Removed fake features: canned on-device replies, the camera "vision scanner", and the made-up search/battery tool runner.
 - Fixed stale-socket events: a late close from a replaced connection no longer marks a new one disconnected.
 - Phone `command` messages run as agent requests through the safety gate. They used to echo back.
 - Upgraded `web_socket_channel` to 3.x and `speech_to_text` to 7.x (6.x used `jcenter()`, which Gradle 9 removed).

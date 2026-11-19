@@ -5,6 +5,63 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meridian_mobile/core/model_engines.dart';
 import 'package:meridian_mobile/providers/agent_chat_provider.dart';
+import 'package:meridian_mobile/views/chat_stream_view.dart';
+
+/// Stands in for llama.cpp: records loads and messages, streams a canned reply.
+class FakeRuntime implements OnDeviceRuntime {
+  final List<(String, int)> loads = [];
+  int actualLoads = 0;
+  int unloads = 0;
+  int chats = 0;
+  List<String> reply = ['ok'];
+  String? failWith;
+  List<OnDeviceMessage>? lastMessages;
+  int? lastMaxTokens;
+
+  @override
+  String? loadedPath;
+  @override
+  int? loadedContextLength;
+  @override
+  String? lastLoadError;
+  @override
+  String? lastLoadErrorPath;
+  @override
+  OnDeviceGenerationStats? lastStats;
+
+  @override
+  Future<void> ensureLoaded(String path, {required int contextLength}) async {
+    loads.add((path, contextLength));
+    if (loadedPath == path && loadedContextLength == contextLength) return;
+    if (failWith != null) {
+      lastLoadError = failWith;
+      lastLoadErrorPath = path;
+      throw OnDeviceLoadException(failWith!);
+    }
+    actualLoads++;
+    loadedPath = path;
+    loadedContextLength = contextLength;
+    lastLoadError = null;
+    lastLoadErrorPath = null;
+  }
+
+  @override
+  Stream<String> chat(List<OnDeviceMessage> messages, {required int maxTokens}) async* {
+    chats++;
+    lastMessages = messages;
+    lastMaxTokens = maxTokens;
+    for (final t in reply) {
+      yield t;
+    }
+  }
+
+  @override
+  Future<void> unload() async {
+    unloads++;
+    loadedPath = null;
+    loadedContextLength = null;
+  }
+}
 
 /// Local HTTP server standing in for HuggingFace and the cloud provider APIs.
 class FakeServer {
@@ -147,18 +204,130 @@ void main() {
   });
 
   group('On-device engine', () {
-    test('asks for a download when weights are missing', () async {
-      final engine = OnDeviceLlamaEngine(CuratedModelsCatalog.onDeviceModels.first);
-      final out = (await engine.streamInference(prompt: 'Hi').toList()).join();
-      expect(out, contains('not found on device storage'));
+    late FakeRuntime fake;
+    final model = CuratedModelsCatalog.onDeviceModels.first;
+    String modelPath() => EngineManagerController.getModelFile(model.id).path;
+    void writeWeights() => EngineManagerController.getModelFile(model.id).writeAsBytesSync(ggufBytes(32));
+
+    setUp(() {
+      fake = FakeRuntime();
+      OnDeviceLlamaEngine.runtime = fake;
     });
 
-    test('says plainly that on-device inference is unavailable', () async {
-      final model = CuratedModelsCatalog.onDeviceModels.first;
-      EngineManagerController.getModelFile(model.id).writeAsBytesSync(ggufBytes(32));
+    test('asks for a download when weights are missing and loads nothing', () async {
+      final engine = OnDeviceLlamaEngine(model);
+      final out = (await engine.streamInference(prompt: 'Hi').toList()).join();
+      expect(out, contains('not found on device storage'));
+      expect(fake.loads, isEmpty);
+      expect(await engine.checkHealth(), isFalse);
+    });
+
+    test('streams runtime tokens with system prompt, history and the slider context', () async {
+      writeWeights();
+      fake.reply = ['Hel', 'lo', '!'];
+      final engine = OnDeviceLlamaEngine(model, contextLength: 1024);
+      final tokens = await engine.streamInference(
+        prompt: 'And now?',
+        history: const [
+          ChatTurn(fromUser: true, text: 'First question'),
+          ChatTurn(fromUser: false, text: 'First answer'),
+        ],
+      ).toList();
+      expect(tokens, ['Hel', 'lo', '!']);
+      expect(fake.loads, [(modelPath(), 1024)]);
+      expect(fake.lastMaxTokens, 512);
+      final msgs = fake.lastMessages!;
+      expect(msgs.map((m) => m.role).toList(), [
+        OnDeviceRole.system,
+        OnDeviceRole.user,
+        OnDeviceRole.assistant,
+        OnDeviceRole.user,
+      ]);
+      expect(msgs.map((m) => m.text).skip(1).toList(), ['First question', 'First answer', 'And now?']);
+      expect(await engine.checkHealth(), isTrue);
+    });
+
+    test('buildEngine passes the context slider value to the on-device engine', () {
+      final state = EngineManagerController().state.copyWith(activeModel: model);
+      final engine = state.buildEngine(contextLength: 4096) as OnDeviceLlamaEngine;
+      expect(engine.contextLength, 4096);
+    });
+
+    test('reuses the loaded model across engines and reloads on a new context size', () async {
+      writeWeights();
+      await OnDeviceLlamaEngine(model, contextLength: 2048).streamInference(prompt: 'a').toList();
+      await OnDeviceLlamaEngine(model, contextLength: 2048).streamInference(prompt: 'b').toList();
+      expect(fake.actualLoads, 1);
+      await OnDeviceLlamaEngine(model, contextLength: 4096).streamInference(prompt: 'c').toList();
+      expect(fake.actualLoads, 2);
+      expect(fake.loadedContextLength, 4096);
+    });
+
+    test('a load failure gives a clear error, no generated text, and fails health', () async {
+      writeWeights();
+      fake.failWith = 'unsupported model architecture';
+      final engine = OnDeviceLlamaEngine(model);
+      final out = (await engine.streamInference(prompt: 'Hi').toList()).join();
+      expect(out, startsWith('Could not load ${model.name}'));
+      expect(out, contains('unsupported model architecture'));
+      expect(fake.chats, 0);
+      expect(await engine.checkHealth(), isFalse);
+    });
+
+    test('an empty generation is reported, not papered over', () async {
+      writeWeights();
+      fake.reply = [];
       final out = (await OnDeviceLlamaEngine(model).streamInference(prompt: 'Hi').toList()).join();
-      expect(out, OnDeviceLlamaEngine.runtimeUnavailableMessage);
-      expect(out, isNot(contains('Executed')));
+      expect(out, contains('without producing any text'));
+    });
+
+    test('long history is trimmed from the oldest end to fit the context', () {
+      final history = [
+        for (var i = 0; i < 40; i++) ChatTurn(fromUser: i.isEven, text: 'turn $i ${'x' * 300}'),
+      ];
+      final msgs = OnDeviceLlamaEngine.buildMessages(prompt: 'latest', history: history, promptBudgetTokens: 1024);
+      expect(msgs.first.role, OnDeviceRole.system);
+      expect(msgs.last.text, 'latest');
+      expect(msgs.length, lessThan(history.length));
+      expect(msgs[1].role, OnDeviceRole.user, reason: 'transcript must open with a user turn');
+      expect(msgs[msgs.length - 2].text, startsWith('turn 39'));
+    });
+
+    test('switching away from the on-device model frees it', () async {
+      writeWeights();
+      final c = EngineManagerController();
+      await c.ready;
+      await c.selectModel(c.state.onDeviceModels.first);
+      await c.state.buildEngine().streamInference(prompt: 'x').toList();
+      expect(fake.loadedPath, modelPath());
+      await c.selectModel(c.state.onDeviceModels.first);
+      expect(fake.unloads, 0, reason: 're-selecting the loaded model keeps it');
+      await c.selectModel(c.state.desktopModel);
+      expect(fake.unloads, 1);
+      expect(fake.loadedPath, isNull);
+    });
+
+    test('deleting the loaded model frees it', () async {
+      writeWeights();
+      await OnDeviceLlamaEngine(model).streamInference(prompt: 'x').toList();
+      final c = EngineManagerController();
+      await c.ready;
+      c.cancelDownload(model.id);
+      expect(fake.unloads, 1);
+      expect(File(modelPath()).existsSync(), isFalse);
+    });
+
+    test('status line reflects download, load error, and loaded state', () async {
+      final notDownloaded = model.copyWith(isDownloaded: false);
+      expect(onDeviceStatusLine(notDownloaded, 2048, runtime: fake), contains('Download'));
+      final downloaded = model.copyWith(isDownloaded: true);
+      expect(onDeviceStatusLine(downloaded, 2048, runtime: fake), contains('first reply loads'));
+      await fake.ensureLoaded(modelPath(), contextLength: 2048);
+      expect(onDeviceStatusLine(downloaded, 2048, runtime: fake), startsWith('Running ${model.name} offline'));
+      await fake.unload();
+      fake.failWith = 'out of memory';
+      await expectLater(fake.ensureLoaded(modelPath(), contextLength: 2048), throwsA(isA<OnDeviceLoadException>()));
+      expect(onDeviceStatusLine(downloaded, 2048, runtime: fake), contains('failed to load: out of memory'));
     });
   });
 

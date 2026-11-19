@@ -20,7 +20,7 @@
 - **Inference Layer**:
   - Local LLMs via Ollama (`Llama 3.2`, `Llama 3.1`, `Qwen 2.5`, `Mistral`) with Quantization Selection (`Q4_K_M`, `Q4_0`, `Q5_K_M`, `Q8_0`, `F16`)
   - Cloud Providers (OpenAI, Anthropic, Gemini, Groq, OpenRouter, DeepSeek)
-  - Mobile Direct Inference (Cloud HTTPS REST; GGUF models can be downloaded, but on-device inference is not implemented yet)
+  - Mobile Direct Inference (Cloud HTTPS REST; GGUF models are downloaded, verified and run on the phone with llama.cpp via `llamadart`)
 - **Storage & RAG Layer**: Turbovec (Sub-ms Vector RAG), SQLite WAL (`database.py`), MongoDB (Graph RAG Sync), Temporal Graph Engine, Cognitive Graph (`src/core/cognitive_graph.py`)
 - **Voice Engine**: Supertonic local TTS (10 voices), Faster-Whisper local STT, OpenWakeWord ONNX Engine ("Hey Meridian"); mobile voice uses Android speech recognition + system TTS
 - **Automation & Integration**: BrowserUseAgent (Set-of-Marks visual DOM indexing), Model Context Protocol (MCP), Playwright Web Agent, Desktop GUI Macros, LSP Code Server, P2P Mesh Network, Standalone Resilient Bridge Daemon (Port 4133)
@@ -188,7 +188,7 @@
 ### 📱 Meridian-X Mobile Suite (Sprints 51–54 · `MOB-01` to `MOB-16`)
 
 - **Standalone cloud chat** (`lib/core/model_engines.dart`): one entry per provider (Gemini, Groq, Anthropic, OpenAI, DeepSeek, OpenRouter). Saving a key calls the provider's model-list endpoint (`CloudApiEngine.listModels`) and the user picks the model; a retired choice is replaced automatically (`refreshCloudModels`). Prior turns are sent as history. Anthropic uses `anthropic-version: 2026-10-21`, default model `claude-opus-5-5`, server-side refusal fallbacks, and reads only `text` blocks.
-- **GGUF downloads**: streamed to `<app support dir>/meridian_models/<id>.gguf.part`, checked for size and `GGUF` magic, then renamed into place; failures surface in `downloadErrors`. **On-device inference is not implemented** — `OnDeviceLlamaEngine` returns `runtimeUnavailableMessage`.
+- **GGUF downloads**: streamed to `<app support dir>/meridian_models/<id>.gguf.part`, checked for size and `GGUF` magic, then renamed into place; failures surface in `downloadErrors`. **On-device inference**: `OnDeviceLlamaEngine` runs the file through `OnDeviceRuntime` (`lib/core/on_device_runtime.dart`, backed by `llamadart` 0.17.5, llama.cpp CPU backend, MIT). The model is loaded once per path + context size and kept in a process-wide runtime; `EngineManagerController.selectModel` / `cancelDownload` free it. Prompts use the GGUF's chat template with a system prompt and as many recent turns as fit; the context size is `ramTelemetryProvider.selectedContextLength`, passed through `EngineManagerState.buildEngine(contextLength:)`. Missing weights ask for a download; a load failure yields a plain error and marks `checkHealth()` false.
 - **Desktop companion**: QR pairing (`lib/core/pairing_uri.dart`, `lib/views/qr_scan_screen.dart`) parses `meridian://pair?url=…&token=…`. Prompts go over `/ws` as `user_prompt`; the backend streams `thought_step` / `agent_reply`, forwards safety-gate `confirmation_request`s, and accepts `confirmation_response` only for confirmations it sent to that same socket. The app shows them as Approve/Reject cards (`lib/views/approval_card.dart`).
 - **Voice mode** (`lib/providers/voice_orb_provider.dart`): Android speech recognition with live transcript and sound levels → selected engine → spoken reply via `flutter_tts`.
 - **Telemetry**: RAM from `/proc/meminfo`; ping is the measured WebSocket round trip.

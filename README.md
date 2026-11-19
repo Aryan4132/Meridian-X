@@ -54,7 +54,7 @@
 - **Standalone cloud chat**: Talk to Google Gemini, Groq, OpenAI, Anthropic, DeepSeek or OpenRouter directly from the phone with your own API key. No PC needed. Saving a key checks it and loads that provider's live model list, so you pick from models that actually exist. Earlier turns are sent as context.
 - **Desktop companion**: Scan the QR code in the desktop app's *Mobile Pairing* screen to connect. Prompts then run on your PC's agent, and any action that needs approval shows up on the phone as an Approve / Reject card.
 - **Voice mode**: Android speech recognition with a live transcript and real mic levels. What you say goes to the selected model, and the reply is read aloud (toggle *Speak replies*).
-- **Model downloads**: Downloads GGUF models from Hugging Face into app storage, checking file size and the GGUF header. On-device *inference* is **not** in this build yet; the app says so instead of answering.
+- **On-device models**: Downloads GGUF models from Hugging Face into app storage (size and GGUF header checked), then runs them offline on the phone with llama.cpp (via [`llamadart`](https://pub.dev/packages/llamadart), MIT). Replies stream token by token using the model's own chat template, earlier turns are included, and the context window comes from the *Models* tab slider. Runs on the CPU on arm64 and x86_64 Android; 32-bit ARM phones get a clear load error.
 - **Real device telemetry**: RAM figures come from the phone, and ping is the measured round trip to the desktop.
 
 ---

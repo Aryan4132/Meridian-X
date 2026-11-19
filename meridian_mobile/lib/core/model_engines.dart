@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'on_device_runtime.dart';
 import 'secure_storage.dart';
+
+export 'on_device_runtime.dart' show OnDeviceRuntime, OnDeviceMessage, OnDeviceRole, OnDeviceLoadException, OnDeviceGenerationStats;
 
 enum ModelEngineType {
   onDeviceLlama,
@@ -318,12 +322,29 @@ abstract class ModelEngine {
   Future<bool> checkHealth();
 }
 
-/// Holds downloaded GGUF weights. This build has no on-device inference
-/// runtime, so it says so plainly instead of pretending to answer.
+/// Runs a downloaded GGUF model on the phone through llama.cpp.
+///
+/// The model is loaded on the first prompt and kept in [runtime] for later
+/// prompts; [EngineManagerController.selectModel] frees it when the user
+/// switches to another model. Missing weights or a failed load produce a
+/// plain error message, never generated-looking text.
 class OnDeviceLlamaEngine implements ModelEngine {
   final ModelDescriptor _model;
 
-  OnDeviceLlamaEngine(this._model);
+  /// Context window (n_ctx) to load the model with; the Models tab slider.
+  final int contextLength;
+
+  final OnDeviceRuntime _runtime;
+
+  /// Process-wide runtime, so one model stays loaded across engine instances.
+  /// Tests swap in a fake.
+  static OnDeviceRuntime runtime = LlamadartRuntime();
+
+  /// Upper bound on reply length; also capped to half the context window.
+  static const maxReplyTokens = 1024;
+
+  OnDeviceLlamaEngine(this._model, {this.contextLength = 2048, OnDeviceRuntime? runtime})
+      : _runtime = runtime ?? OnDeviceLlamaEngine.runtime;
 
   @override
   ModelEngineType get engineType => ModelEngineType.onDeviceLlama;
@@ -331,9 +352,13 @@ class OnDeviceLlamaEngine implements ModelEngine {
   @override
   ModelDescriptor get activeModel => _model;
 
-  static const runtimeUnavailableMessage =
-      'On-device inference is not available in this build yet. Your downloaded model is stored and verified, '
-      'but there is no runtime to run it. Pick a Cloud API model or the Desktop Bridge in the Models tab to chat.';
+  static String missingWeightsMessage(ModelDescriptor model) =>
+      'Model weights not found on device storage. Open the Models tab and download '
+      '${model.name} (${model.downloadSizeMb.toInt()} MB) first.';
+
+  static String loadFailedMessage(ModelDescriptor model, String reason) =>
+      'Could not load ${model.name} on this phone: $reason\n'
+      'Try a smaller context window or model in the Models tab, or delete and re-download the model.';
 
   @override
   Stream<String> streamInference({
@@ -344,15 +369,77 @@ class OnDeviceLlamaEngine implements ModelEngine {
   }) async* {
     final file = EngineManagerController.getModelFile(_model.id);
     if (!EngineManagerController.isValidGguf(file)) {
-      yield 'Model weights not found on device storage. Open the Models tab and download '
-          '${_model.name} (${_model.downloadSizeMb.toInt()} MB) first.';
+      yield missingWeightsMessage(_model);
       return;
     }
-    yield runtimeUnavailableMessage;
+    // The engine's own context length comes from the RAM telemetry slider;
+    // the per-call default is only a fallback for callers without one.
+    final ctx = this.contextLength;
+    try {
+      await _runtime.ensureLoaded(file.path, contextLength: ctx);
+    } on OnDeviceLoadException catch (e) {
+      yield loadFailedMessage(_model, e.message);
+      return;
+    }
+    final maxTokens = math.min(maxReplyTokens, ctx ~/ 2);
+    final messages = buildMessages(
+      prompt: prompt,
+      systemPrompt: systemPrompt,
+      history: history,
+      promptBudgetTokens: ctx - maxTokens,
+    );
+    var produced = false;
+    await for (final delta in _runtime.chat(messages, maxTokens: maxTokens)) {
+      produced = true;
+      yield delta;
+    }
+    if (!produced) {
+      yield '(${_model.name} finished without producing any text.)';
+    }
   }
 
+  static const defaultSystemPrompt =
+      'You are Meridian, a helpful assistant running offline on the user\'s phone. Answer clearly and concisely.';
+
+  /// System prompt, then as many of the most recent [history] turns as fit in
+  /// [promptBudgetTokens], then [prompt]. Token counts are estimated at about
+  /// three characters per token, which over-counts for English text.
+  static List<OnDeviceMessage> buildMessages({
+    required String prompt,
+    String? systemPrompt,
+    List<ChatTurn> history = const [],
+    required int promptBudgetTokens,
+  }) {
+    int cost(String text) => (text.length / 3).ceil() + 8; // + template overhead
+    final system = (systemPrompt == null || systemPrompt.trim().isEmpty) ? defaultSystemPrompt : systemPrompt;
+    var remaining = promptBudgetTokens - cost(system) - cost(prompt);
+    final kept = <OnDeviceMessage>[];
+    for (final turn in history.reversed) {
+      if (turn.text.trim().isEmpty) continue;
+      final c = cost(turn.text);
+      if (c > remaining) break;
+      remaining -= c;
+      kept.add(OnDeviceMessage(turn.fromUser ? OnDeviceRole.user : OnDeviceRole.assistant, turn.text));
+    }
+    // Chat templates expect the transcript to open with a user turn.
+    while (kept.isNotEmpty && kept.last.role != OnDeviceRole.user) {
+      kept.removeLast();
+    }
+    return [
+      OnDeviceMessage(OnDeviceRole.system, system),
+      ...kept.reversed,
+      OnDeviceMessage(OnDeviceRole.user, prompt),
+    ];
+  }
+
+  /// True when verified weights are on disk and the last attempt to load
+  /// them did not fail.
   @override
-  Future<bool> checkHealth() async => false;
+  Future<bool> checkHealth() async {
+    final file = EngineManagerController.getModelFile(_model.id);
+    if (!EngineManagerController.isValidGguf(file)) return false;
+    return !(_runtime.lastLoadErrorPath == file.path && _runtime.lastLoadError != null);
+  }
 }
 
 class CloudApiException implements Exception {
@@ -632,10 +719,12 @@ class EngineManagerState {
     return cloudModels.where((m) => m.cloudProvider == p).firstOrNull?.apiModelId;
   }
 
-  ModelEngine buildEngine() {
+  /// [contextLength] is the Models tab context slider (ramTelemetryProvider);
+  /// only on-device models use it.
+  ModelEngine buildEngine({int contextLength = 2048}) {
     switch (activeModel.engineType) {
       case ModelEngineType.onDeviceLlama:
-        return OnDeviceLlamaEngine(activeModel);
+        return OnDeviceLlamaEngine(activeModel, contextLength: contextLength);
       case ModelEngineType.cloudApi:
         final p = activeModel.cloudProvider;
         return CloudApiEngine(
@@ -733,6 +822,10 @@ class EngineManagerController extends StateNotifier<EngineManagerState> {
 
   Future<void> selectModel(ModelDescriptor model) async {
     state = state.copyWith(activeModel: model);
+    // Free the loaded on-device model when the user switches to something else.
+    final loaded = OnDeviceLlamaEngine.runtime.loadedPath;
+    final keep = model.engineType == ModelEngineType.onDeviceLlama && getModelFile(model.id).path == loaded;
+    if (loaded != null && !keep) unawaited(OnDeviceLlamaEngine.runtime.unload());
     await MeridianSecureStorage.write(_activeModelKey, model.id);
   }
 
@@ -903,6 +996,9 @@ class EngineManagerController extends StateNotifier<EngineManagerState> {
   /// Stops an active download, or deletes an already downloaded model.
   void cancelDownload(String modelId) {
     _activeDownloads.remove(modelId);
+    if (OnDeviceLlamaEngine.runtime.loadedPath == getModelFile(modelId).path) {
+      unawaited(OnDeviceLlamaEngine.runtime.unload());
+    }
     _deleteQuietly(getModelFile(modelId));
     _deleteQuietly(_partialFile(modelId));
     _setDownloadError(modelId, null);

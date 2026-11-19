@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme_engine.dart';
 import '../core/model_engines.dart';
+import '../models/ram_telemetry.dart';
 import '../models/thought_step.dart';
 import '../providers/agent_chat_provider.dart';
 
@@ -40,7 +41,8 @@ class _ChatStreamViewState extends ConsumerState<ChatStreamView> {
   void _submitPrompt([String? presetText]) {
     final text = presetText ?? _promptController.text;
     if (text.trim().isNotEmpty) {
-      final engine = ref.read(engineManagerProvider).buildEngine();
+      final engine = ref.read(engineManagerProvider).buildEngine(
+          contextLength: ref.read(ramTelemetryProvider).selectedContextLength);
       ref
           .read(agentChatProvider.notifier)
           .sendPrompt(text.trim(), engine: engine);
@@ -85,7 +87,8 @@ class _ChatStreamViewState extends ConsumerState<ChatStreamView> {
               ? _EmptyChatState(
                   colors: colors,
                   statusLine:
-                      _statusLine(agentState, ref.watch(engineManagerProvider)),
+                      _statusLine(agentState, ref.watch(engineManagerProvider),
+                          ref.watch(ramTelemetryProvider).selectedContextLength),
                   onSelectPrompt: (p) => _submitPrompt(p),
                 )
               : ListView.builder(
@@ -203,7 +206,7 @@ class _ChatStreamViewState extends ConsumerState<ChatStreamView> {
 }
 
 /// One honest line about where the next prompt will go.
-String _statusLine(AgentState agent, EngineManagerState engines) {
+String _statusLine(AgentState agent, EngineManagerState engines, int contextLength) {
   final model = engines.activeModel;
   switch (model.engineType) {
     case ModelEngineType.desktopBridge:
@@ -218,9 +221,29 @@ String _statusLine(AgentState agent, EngineManagerState engines) {
           ? 'Using ${model.name} (${engines.modelIdFor(p) ?? ''}) directly from this phone.'
           : 'Add your ${model.name} API key in the Models tab to chat.';
     case ModelEngineType.onDeviceLlama:
-      return 'On-device inference is not available in this build. '
-          'Pick a Cloud model or the Desktop Bridge.';
+      return onDeviceStatusLine(model, contextLength);
   }
+}
+
+/// Status for an on-device model: download needed, failed load, loaded, or
+/// downloaded but not loaded yet.
+@visibleForTesting
+String onDeviceStatusLine(ModelDescriptor model, int contextLength, {OnDeviceRuntime? runtime}) {
+  final rt = runtime ?? OnDeviceLlamaEngine.runtime;
+  final path = EngineManagerController.getModelFile(model.id).path;
+  if (!model.isDownloaded) {
+    return 'Download ${model.name} in the Models tab to chat offline on this phone.';
+  }
+  if (rt.lastLoadErrorPath == path && rt.lastLoadError != null) {
+    return '${model.name} failed to load: ${rt.lastLoadError}';
+  }
+  if (rt.loadedPath == path && rt.loadedContextLength == contextLength) {
+    final stats = rt.lastStats;
+    final speed = stats == null ? '' : ' Last reply ${stats.tokensPerSecond.toStringAsFixed(1)} tok/s.';
+    return 'Running ${model.name} offline on this phone ($contextLength-token context).$speed';
+  }
+  return '${model.name} runs offline on this phone. The first reply loads the model '
+      '($contextLength-token context).';
 }
 
 class _EmptyChatState extends StatelessWidget {
