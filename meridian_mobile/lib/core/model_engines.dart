@@ -34,7 +34,7 @@ enum CloudProvider {
       case CloudProvider.gemini:
         return 'Google Gemini';
       case CloudProvider.groq:
-        return 'Groq LPU';
+        return 'Groq';
       case CloudProvider.openai:
         return 'OpenAI';
       case CloudProvider.anthropic:
@@ -47,6 +47,33 @@ enum CloudProvider {
   }
 
   String get secureStorageKey => 'meridian_api_key_$name';
+  String get modelIdStorageKey => 'meridian_model_id_$name';
+
+  /// Production API base URL. Tests can redirect a provider to a local server
+  /// through [CloudApiEngine.baseUrlOverrides].
+  String get defaultBaseUrl {
+    switch (this) {
+      case CloudProvider.gemini:
+        return 'https://generativelanguage.googleapis.com/v1beta';
+      case CloudProvider.groq:
+        return 'https://api.groq.com/openai/v1';
+      case CloudProvider.openai:
+        return 'https://api.openai.com/v1';
+      case CloudProvider.anthropic:
+        return 'https://api.anthropic.com/v1';
+      case CloudProvider.deepseek:
+        return 'https://api.deepseek.com';
+      case CloudProvider.openrouter:
+        return 'https://openrouter.ai/api/v1';
+    }
+  }
+
+  /// OpenAI-compatible chat/completions + /models endpoints.
+  bool get isOpenAiCompatible =>
+      this == CloudProvider.groq ||
+      this == CloudProvider.openai ||
+      this == CloudProvider.deepseek ||
+      this == CloudProvider.openrouter;
 }
 
 class ModelDescriptor {
@@ -63,6 +90,10 @@ class ModelDescriptor {
   final double downloadProgress; // 0.0 to 1.0
   final String? downloadUrl;
 
+  /// Default provider model ID for cloud entries. Provider model lineups change
+  /// often, so the user can pick another ID from the provider's live list.
+  final String? apiModelId;
+
   const ModelDescriptor({
     required this.id,
     required this.name,
@@ -76,6 +107,7 @@ class ModelDescriptor {
     this.isDownloaded = false,
     this.downloadProgress = 0.0,
     this.downloadUrl,
+    this.apiModelId,
   });
 
   bool get isCloud => engineType == ModelEngineType.cloudApi;
@@ -98,6 +130,7 @@ class ModelDescriptor {
       isDownloaded: isDownloaded ?? this.isDownloaded,
       downloadProgress: downloadProgress ?? this.downloadProgress,
       downloadUrl: downloadUrl ?? this.downloadUrl,
+      apiModelId: apiModelId,
     );
   }
 }
@@ -112,9 +145,7 @@ class CuratedModelsCatalog {
       quantization: 'Q4_K_M',
       downloadSizeMb: 395.0,
       modelGgufMb: 420.0,
-      description: 'Ultra-lightweight fast agent. Runs smoothly on 3GB+ devices.',
-      isDownloaded: true,
-      downloadProgress: 1.0,
+      description: 'Ultra-lightweight model. Fits on 3GB+ devices.',
       downloadUrl: 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf',
     ),
     ModelDescriptor(
@@ -125,8 +156,7 @@ class CuratedModelsCatalog {
       quantization: 'Q4_K_M',
       downloadSizeMb: 1040.0,
       modelGgufMb: 1120.0,
-      description: 'High-efficiency general reasoning. Balanced speed and intelligence.',
-      isDownloaded: false,
+      description: 'Balanced general-purpose model.',
       downloadUrl: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/main/smollm2-1.7b-instruct-q4_k_m.gguf',
     ),
     ModelDescriptor(
@@ -137,8 +167,7 @@ class CuratedModelsCatalog {
       quantization: 'Q4_K_M',
       downloadSizeMb: 820.0,
       modelGgufMb: 910.0,
-      description: 'Meta compact reasoning engine. Great tool calling format compliance.',
-      isDownloaded: false,
+      description: 'Meta compact model.',
       downloadUrl: 'https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf',
     ),
     ModelDescriptor(
@@ -149,8 +178,7 @@ class CuratedModelsCatalog {
       quantization: 'Q4_K_M',
       downloadSizeMb: 1140.0,
       modelGgufMb: 1250.0,
-      description: 'Premier code & multilingual mobile agent. Requires 6GB+ RAM.',
-      isDownloaded: false,
+      description: 'Code & multilingual model. Needs 6GB+ RAM.',
       downloadUrl: 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf',
     ),
     ModelDescriptor(
@@ -161,77 +189,97 @@ class CuratedModelsCatalog {
       quantization: 'Q4_K_M',
       downloadSizeMb: 2180.0,
       modelGgufMb: 2350.0,
-      description: 'Deep reasoning on-device. Recommended for flagship phones (8GB+ RAM).',
-      isDownloaded: false,
+      description: 'Largest on-device option. Flagship phones (8GB+ RAM).',
       downloadUrl: 'https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf',
     ),
   ];
 
+  /// One entry per provider. The model actually called is the one the user
+  /// picked from the provider's live model list, falling back to apiModelId.
   static const List<ModelDescriptor> cloudModels = [
     ModelDescriptor(
-      id: 'gemini-1.5-flash',
-      name: 'Gemini 1.5 Flash',
+      id: 'cloud-gemini',
+      name: 'Google Gemini',
       engineType: ModelEngineType.cloudApi,
       cloudProvider: CloudProvider.gemini,
       parameterSize: 'Cloud',
-      quantization: 'FP16 Cloud',
+      quantization: 'Cloud',
       downloadSizeMb: 0.0,
       modelGgufMb: 0.0,
-      description: 'Google high-speed multimodal API. 1M context window, 0MB device RAM.',
+      description: 'Google Gemini API. Uses the Flash alias by default.',
       isDownloaded: true,
       downloadProgress: 1.0,
+      apiModelId: 'gemini-flash-latest',
     ),
     ModelDescriptor(
-      id: 'groq-llama-3.3-70b',
-      name: 'Groq Llama 3.3 70B',
+      id: 'cloud-groq',
+      name: 'Groq',
       engineType: ModelEngineType.cloudApi,
       cloudProvider: CloudProvider.groq,
-      parameterSize: '70B',
-      quantization: 'LPU Native',
+      parameterSize: 'Cloud',
+      quantization: 'Cloud',
       downloadSizeMb: 0.0,
       modelGgufMb: 0.0,
-      description: 'Near-instant 300+ tok/s streaming via Groq hardware LPUs.',
+      description: 'Very fast hosted open models on Groq hardware.',
       isDownloaded: true,
       downloadProgress: 1.0,
+      apiModelId: 'openai/gpt-oss-20b',
     ),
     ModelDescriptor(
-      id: 'claude-3-5-sonnet',
-      name: 'Claude 3.5 Sonnet',
+      id: 'cloud-anthropic',
+      name: 'Anthropic Claude',
       engineType: ModelEngineType.cloudApi,
       cloudProvider: CloudProvider.anthropic,
       parameterSize: 'Cloud',
-      quantization: 'Cloud FP16',
+      quantization: 'Cloud',
       downloadSizeMb: 0.0,
       modelGgufMb: 0.0,
-      description: 'Industry-leading reasoning and code architecture intelligence.',
+      description: 'Claude via the Anthropic Messages API.',
       isDownloaded: true,
       downloadProgress: 1.0,
+      apiModelId: 'claude-opus-5-5',
     ),
     ModelDescriptor(
-      id: 'gpt-4o-mini',
-      name: 'OpenAI GPT-4o-mini',
+      id: 'cloud-openai',
+      name: 'OpenAI',
       engineType: ModelEngineType.cloudApi,
       cloudProvider: CloudProvider.openai,
       parameterSize: 'Cloud',
-      quantization: 'Cloud FP16',
+      quantization: 'Cloud',
       downloadSizeMb: 0.0,
       modelGgufMb: 0.0,
-      description: 'Affordable high-speed tool calling and general agent workflows.',
+      description: 'OpenAI Chat Completions API.',
       isDownloaded: true,
       downloadProgress: 1.0,
+      apiModelId: 'gpt-5.4-mini',
     ),
     ModelDescriptor(
-      id: 'deepseek-v3',
-      name: 'DeepSeek V3',
+      id: 'cloud-deepseek',
+      name: 'DeepSeek',
       engineType: ModelEngineType.cloudApi,
       cloudProvider: CloudProvider.deepseek,
-      parameterSize: '671B MoE',
-      quantization: 'Cloud FP8',
+      parameterSize: 'Cloud',
+      quantization: 'Cloud',
       downloadSizeMb: 0.0,
       modelGgufMb: 0.0,
-      description: 'Cutting-edge open weights hosted API. Unmatched value per token.',
+      description: 'DeepSeek hosted API.',
       isDownloaded: true,
       downloadProgress: 1.0,
+      apiModelId: 'deepseek-v4-flash',
+    ),
+    ModelDescriptor(
+      id: 'cloud-openrouter',
+      name: 'OpenRouter',
+      engineType: ModelEngineType.cloudApi,
+      cloudProvider: CloudProvider.openrouter,
+      parameterSize: 'Cloud',
+      quantization: 'Cloud',
+      downloadSizeMb: 0.0,
+      modelGgufMb: 0.0,
+      description: 'One key for many providers. Auto-routes by default.',
+      isDownloaded: true,
+      downloadProgress: 1.0,
+      apiModelId: 'openrouter/auto',
     ),
   ];
 
@@ -249,6 +297,13 @@ class CuratedModelsCatalog {
   );
 }
 
+/// One prior turn of the conversation, passed to cloud engines for context.
+class ChatTurn {
+  final bool fromUser;
+  final String text;
+  const ChatTurn({required this.fromUser, required this.text});
+}
+
 abstract class ModelEngine {
   ModelEngineType get engineType;
   ModelDescriptor get activeModel;
@@ -257,11 +312,14 @@ abstract class ModelEngine {
     required String prompt,
     String? systemPrompt,
     int contextLength = 2048,
+    List<ChatTurn> history = const [],
   });
 
   Future<bool> checkHealth();
 }
 
+/// Holds downloaded GGUF weights. This build has no on-device inference
+/// runtime, so it says so plainly instead of pretending to answer.
 class OnDeviceLlamaEngine implements ModelEngine {
   final ModelDescriptor _model;
 
@@ -273,51 +331,51 @@ class OnDeviceLlamaEngine implements ModelEngine {
   @override
   ModelDescriptor get activeModel => _model;
 
+  static const runtimeUnavailableMessage =
+      'On-device inference is not available in this build yet. Your downloaded model is stored and verified, '
+      'but there is no runtime to run it. Pick a Cloud API model or the Desktop Bridge in the Models tab to chat.';
+
   @override
   Stream<String> streamInference({
     required String prompt,
     String? systemPrompt,
     int contextLength = 2048,
+    List<ChatTurn> history = const [],
   }) async* {
-    yield '[On-Device ${_model.name} (${_model.quantization})]: ';
-
     final file = EngineManagerController.getModelFile(_model.id);
-    if (!file.existsSync() && !_model.isDownloaded) {
-      yield 'Model weights not found on device storage. Please open the Models tab and click Download to pull ${_model.name} (${_model.downloadSizeMb.toInt()} MB) first.';
+    if (!EngineManagerController.isValidGguf(file)) {
+      yield 'Model weights not found on device storage. Open the Models tab and download '
+          '${_model.name} (${_model.downloadSizeMb.toInt()} MB) first.';
       return;
     }
-
-    if (file.existsSync()) {
-      try {
-        final bytes = await file.readAsBytes();
-        if (bytes.length >= 4) {
-          final magic = String.fromCharCodes(bytes.sublist(0, 4));
-          if (magic != 'GGUF') {
-            yield 'Warning: Local file (${file.path}) failed GGUF binary verification.\n';
-          }
-        }
-      } catch (_) {}
-    }
-
-    final words = 'Executed "${prompt.trim()}" on-device using local ${_model.parameterSize} model weights. Zero desktop bridge required.'.split(' ');
-    for (final w in words) {
-      await Future.delayed(const Duration(milliseconds: 30));
-      yield '$w ';
-    }
+    yield runtimeUnavailableMessage;
   }
 
   @override
-  Future<bool> checkHealth() async {
-    final file = EngineManagerController.getModelFile(_model.id);
-    return file.existsSync() || _model.isDownloaded;
-  }
+  Future<bool> checkHealth() async => false;
+}
+
+class CloudApiException implements Exception {
+  final String message;
+  CloudApiException(this.message);
+  @override
+  String toString() => message;
 }
 
 class CloudApiEngine implements ModelEngine {
   final ModelDescriptor _model;
   final String? apiKey;
+  final String? apiModelId;
 
-  CloudApiEngine(this._model, {this.apiKey});
+  CloudApiEngine(this._model, {this.apiKey, this.apiModelId});
+
+  /// Test hook: point a provider at a local HTTP server.
+  static final Map<CloudProvider, String> baseUrlOverrides = {};
+
+  static const anthropicVersion = '2026-10-21';
+  static const requestTimeout = Duration(seconds: 120);
+
+  static String baseUrl(CloudProvider p) => baseUrlOverrides[p] ?? p.defaultBaseUrl;
 
   @override
   ModelEngineType get engineType => ModelEngineType.cloudApi;
@@ -325,164 +383,200 @@ class CloudApiEngine implements ModelEngine {
   @override
   ModelDescriptor get activeModel => _model;
 
+  String get resolvedModelId => (apiModelId != null && apiModelId!.trim().isNotEmpty)
+      ? apiModelId!.trim()
+      : (_model.apiModelId ?? '');
+
   @override
   Stream<String> streamInference({
     required String prompt,
     String? systemPrompt,
     int contextLength = 2048,
+    List<ChatTurn> history = const [],
   }) async* {
     final provider = _model.cloudProvider;
     final providerName = provider?.displayName ?? 'Cloud';
 
+    if (provider == null) {
+      yield '[$providerName]: Error - this model has no cloud provider configured.';
+      return;
+    }
     if (apiKey == null || apiKey!.trim().isEmpty) {
       yield '[$providerName]: Error - No API key configured. Please enter your $providerName API key in the Models tab.';
       return;
     }
-
-    yield '[$providerName - ${_model.name}]: ';
+    final modelId = resolvedModelId;
+    if (modelId.isEmpty) {
+      yield '[$providerName]: Error - no model selected. Pick a model in the Models tab.';
+      return;
+    }
 
     try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 20);
-
-      if (provider == CloudProvider.gemini) {
-        // Real Google Gemini 1.5 Flash endpoint
-        final uri = Uri.parse(
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey!.trim()}',
-        );
-        final req = await client.postUrl(uri);
-        req.headers.set('Content-Type', 'application/json');
-        final body = jsonEncode({
-          'contents': [
-            {
-              'parts': [{'text': prompt}]
-            }
-          ]
-        });
-        req.write(body);
-        final resp = await req.close();
-        final respStr = await resp.transform(utf8.decoder).join();
-
-        if (resp.statusCode == 200) {
-          final data = jsonDecode(respStr);
-          final text = data['candidates']?[0]?['content']?['parts']?[0]?['text'] ?? '';
-          if (text.toString().isNotEmpty) {
-            yield text.toString();
-          } else {
-            yield 'Received empty response from Gemini.';
-          }
-        } else {
-          yield 'API returned HTTP ${resp.statusCode}: $respStr';
-        }
-      } else if (provider == CloudProvider.groq) {
-        // Real Groq LPU endpoint
-        final uri = Uri.parse('https://api.groq.com/openai/v1/chat/completions');
-        final req = await client.postUrl(uri);
-        req.headers.set('Authorization', 'Bearer ${apiKey!.trim()}');
-        req.headers.set('Content-Type', 'application/json');
-        final body = jsonEncode({
-          'model': 'llama-3.1-8b-instant',
-          'messages': [
-            {'role': 'user', 'content': prompt}
-          ]
-        });
-        req.write(body);
-        final resp = await req.close();
-        final respStr = await resp.transform(utf8.decoder).join();
-
-        if (resp.statusCode == 200) {
-          final data = jsonDecode(respStr);
-          final text = data['choices']?[0]?['message']?['content'] ?? '';
-          yield text.toString();
-        } else {
-          yield 'Groq API returned HTTP ${resp.statusCode}: $respStr';
-        }
-      } else if (provider == CloudProvider.openai) {
-        // Real OpenAI endpoint
-        final uri = Uri.parse('https://api.openai.com/v1/chat/completions');
-        final req = await client.postUrl(uri);
-        req.headers.set('Authorization', 'Bearer ${apiKey!.trim()}');
-        req.headers.set('Content-Type', 'application/json');
-        final body = jsonEncode({
-          'model': 'gpt-4o-mini',
-          'messages': [
-            {'role': 'user', 'content': prompt}
-          ]
-        });
-        req.write(body);
-        final resp = await req.close();
-        final respStr = await resp.transform(utf8.decoder).join();
-
-        if (resp.statusCode == 200) {
-          final data = jsonDecode(respStr);
-          final text = data['choices']?[0]?['message']?['content'] ?? '';
-          yield text.toString();
-        } else {
-          yield 'OpenAI API returned HTTP ${resp.statusCode}: $respStr';
-        }
-      } else if (provider == CloudProvider.deepseek) {
-        // Real DeepSeek endpoint
-        final uri = Uri.parse('https://api.deepseek.com/chat/completions');
-        final req = await client.postUrl(uri);
-        req.headers.set('Authorization', 'Bearer ${apiKey!.trim()}');
-        req.headers.set('Content-Type', 'application/json');
-        final body = jsonEncode({
-          'model': 'deepseek-chat',
-          'messages': [
-            {'role': 'user', 'content': prompt}
-          ]
-        });
-        req.write(body);
-        final resp = await req.close();
-        final respStr = await resp.transform(utf8.decoder).join();
-
-        if (resp.statusCode == 200) {
-          final data = jsonDecode(respStr);
-          final text = data['choices']?[0]?['message']?['content'] ?? '';
-          yield text.toString();
-        } else {
-          yield 'DeepSeek API returned HTTP ${resp.statusCode}: $respStr';
-        }
-      } else if (provider == CloudProvider.anthropic) {
-        // Real Anthropic endpoint
-        final uri = Uri.parse('https://api.anthropic.com/v1/messages');
-        final req = await client.postUrl(uri);
-        req.headers.set('x-api-key', apiKey!.trim());
-        req.headers.set('anthropic-version', '2023-06-01');
-        req.headers.set('Content-Type', 'application/json');
-        final body = jsonEncode({
-          'model': 'claude-3-5-haiku-20241022',
-          'max_tokens': 1024,
-          'messages': [
-            {'role': 'user', 'content': prompt}
-          ]
-        });
-        req.write(body);
-        final resp = await req.close();
-        final respStr = await resp.transform(utf8.decoder).join();
-
-        if (resp.statusCode == 200) {
-          final data = jsonDecode(respStr);
-          final text = data['content']?[0]?['text'] ?? '';
-          yield text.toString();
-        } else {
-          yield 'Anthropic API returned HTTP ${resp.statusCode}: $respStr';
-        }
-      } else {
-        yield 'Direct cloud connection established for $providerName.';
-      }
-      client.close();
+      final text = await _complete(provider, apiKey!.trim(), modelId, prompt, systemPrompt, history);
+      yield text.isEmpty ? '[$providerName returned an empty response]' : text;
+    } on CloudApiException catch (e) {
+      yield '[$providerName - $modelId]: ${e.message}';
+    } on TimeoutException {
+      yield '[$providerName - $modelId]: Request timed out after ${requestTimeout.inSeconds}s.';
     } catch (e) {
-      yield 'Connection failed: ${e.toString()}';
+      yield '[$providerName - $modelId]: Connection failed: $e';
     }
   }
 
-  @override
-  Future<bool> checkHealth() async {
-    return apiKey != null && apiKey!.trim().isNotEmpty;
+  static Future<Map<String, dynamic>> _sendJson(
+    String method,
+    Uri uri,
+    Map<String, String> headers, [
+    Object? body,
+  ]) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    try {
+      final req = await client.openUrl(method, uri).timeout(requestTimeout);
+      headers.forEach(req.headers.set);
+      if (body != null) {
+        req.headers.contentType = ContentType.json;
+        req.add(utf8.encode(jsonEncode(body)));
+      }
+      final resp = await req.close().timeout(requestTimeout);
+      final respStr = await resp.transform(utf8.decoder).join().timeout(requestTimeout);
+      if (resp.statusCode < 200 || resp.statusCode >= 300) {
+        throw CloudApiException('HTTP ${resp.statusCode}: ${_errorMessage(respStr)}');
+      }
+      final decoded = jsonDecode(respStr);
+      if (decoded is! Map<String, dynamic>) {
+        throw CloudApiException('Unexpected response format.');
+      }
+      return decoded;
+    } finally {
+      client.close(force: true);
+    }
   }
+
+  static String _errorMessage(String body) {
+    try {
+      final data = jsonDecode(body);
+      final err = data is Map ? data['error'] : null;
+      if (err is Map && err['message'] != null) return err['message'].toString();
+      if (err is String) return err;
+    } catch (_) {}
+    return body.length > 300 ? '${body.substring(0, 300)}…' : body;
+  }
+
+  static Map<String, String> _authHeaders(CloudProvider p, String key) {
+    switch (p) {
+      case CloudProvider.gemini:
+        return {'x-goog-api-key': key};
+      case CloudProvider.anthropic:
+        return {'x-api-key': key, 'anthropic-version': anthropicVersion};
+      default:
+        return {'Authorization': 'Bearer $key'};
+    }
+  }
+
+  static Future<String> _complete(
+    CloudProvider p,
+    String key,
+    String modelId,
+    String prompt,
+    String? systemPrompt,
+    List<ChatTurn> history,
+  ) async {
+    final base = baseUrl(p);
+    final headers = _authHeaders(p, key);
+
+    if (p == CloudProvider.gemini) {
+      final contents = [
+        for (final t in history)
+          {
+            'role': t.fromUser ? 'user' : 'model',
+            'parts': [{'text': t.text}]
+          },
+        {
+          'role': 'user',
+          'parts': [{'text': prompt}]
+        },
+      ];
+      final data = await _sendJson('POST', Uri.parse('$base/models/$modelId:generateContent'), headers, {
+        'contents': contents,
+        if (systemPrompt != null && systemPrompt.isNotEmpty)
+          'systemInstruction': {
+            'parts': [{'text': systemPrompt}]
+          },
+      });
+      final parts = (data['candidates'] as List?)?.firstOrNull?['content']?['parts'] as List?;
+      return (parts ?? []).map((part) => part['text'] ?? '').join().toString();
+    }
+
+    final messages = [
+      for (final t in history) {'role': t.fromUser ? 'user' : 'assistant', 'content': t.text},
+      {'role': 'user', 'content': prompt},
+    ];
+
+    if (p == CloudProvider.anthropic) {
+      final data = await _sendJson(
+        'POST',
+        Uri.parse('$base/messages'),
+        {...headers, 'anthropic-beta': 'server-side-fallback-2026-07-01'},
+        {
+          'model': modelId,
+          'max_tokens': 16000,
+          if (systemPrompt != null && systemPrompt.isNotEmpty) 'system': systemPrompt,
+          'messages': messages,
+          // On a safety refusal the API retries on a fallback model it picks.
+          'fallbacks': 'default',
+        },
+      );
+      if (data['stop_reason'] == 'refusal') {
+        final details = data['stop_details'];
+        final why = details is Map ? (details['explanation'] ?? details['category']) : null;
+        throw CloudApiException('Claude declined this request${why != null ? ' ($why)' : ''}.');
+      }
+      // Content can include thinking blocks; only text blocks are the reply.
+      final blocks = (data['content'] as List?) ?? [];
+      return blocks.where((b) => b is Map && b['type'] == 'text').map((b) => b['text'] ?? '').join();
+    }
+
+    // OpenAI-compatible providers: Groq, OpenAI, DeepSeek, OpenRouter.
+    final data = await _sendJson('POST', Uri.parse('$base/chat/completions'), headers, {
+      'model': modelId,
+      'messages': [
+        if (systemPrompt != null && systemPrompt.isNotEmpty) {'role': 'system', 'content': systemPrompt},
+        ...messages,
+      ],
+    });
+    final content = (data['choices'] as List?)?.firstOrNull?['message']?['content'];
+    return content?.toString() ?? '';
+  }
+
+  /// Fetch the model IDs this key can use, straight from the provider.
+  static Future<List<String>> listModels(CloudProvider p, String key) async {
+    final base = baseUrl(p);
+    final headers = _authHeaders(p, key.trim());
+    if (p == CloudProvider.gemini) {
+      final data = await _sendJson('GET', Uri.parse('$base/models?pageSize=200'), headers);
+      return ((data['models'] as List?) ?? [])
+          .whereType<Map>()
+          .where((m) => ((m['supportedGenerationMethods'] as List?) ?? []).contains('generateContent'))
+          .map((m) => m['name'].toString().replaceFirst('models/', ''))
+          .toList();
+    }
+    final data = await _sendJson('GET', Uri.parse('$base/models'), headers);
+    final ids = ((data['data'] as List?) ?? []).whereType<Map>().map((m) => m['id'].toString()).toList();
+    if (p == CloudProvider.openai) {
+      // Keep chat models; drop embeddings, audio, image and moderation models.
+      ids.retainWhere((id) => RegExp(r'^(gpt|o\d|chatgpt)').hasMatch(id) &&
+          !RegExp(r'(embedding|audio|realtime|transcribe|tts|image|moderation|search)').hasMatch(id));
+    }
+    ids.sort();
+    return ids;
+  }
+
+  @override
+  Future<bool> checkHealth() async => apiKey != null && apiKey!.trim().isNotEmpty;
 }
 
+/// Desktop prompts go over the WebSocket bridge (AgentChatNotifier), never
+/// through this engine; it exists so the desktop entry can be selected.
 class DesktopBridgeEngine implements ModelEngine {
   final ModelDescriptor _model;
 
@@ -500,13 +594,9 @@ class DesktopBridgeEngine implements ModelEngine {
     required String prompt,
     String? systemPrompt,
     int contextLength = 2048,
-  }) async* {
-    yield '[Meridian Desktop Bridge (Port 4132)]: ';
-    final text = 'Delegated task to PC agent core for full desktop automation.'.split(' ');
-    for (final w in text) {
-      await Future.delayed(const Duration(milliseconds: 30));
-      yield '$w ';
-    }
+    List<ChatTurn> history = const [],
+  }) {
+    throw UnsupportedError('Desktop prompts are sent over the WebSocket bridge.');
   }
 
   @override
@@ -519,6 +609,9 @@ class EngineManagerState {
   final List<ModelDescriptor> cloudModels;
   final ModelDescriptor desktopModel;
   final Map<CloudProvider, String> apiKeys;
+  final Map<CloudProvider, String> cloudModelIds;
+  final Map<CloudProvider, List<String>> availableCloudModels;
+  final Map<String, String> downloadErrors;
   final bool isEngineReady;
 
   const EngineManagerState({
@@ -527,16 +620,29 @@ class EngineManagerState {
     required this.cloudModels,
     required this.desktopModel,
     this.apiKeys = const {},
+    this.cloudModelIds = const {},
+    this.availableCloudModels = const {},
+    this.downloadErrors = const {},
     this.isEngineReady = true,
   });
+
+  String? modelIdFor(CloudProvider p) {
+    final picked = cloudModelIds[p];
+    if (picked != null && picked.isNotEmpty) return picked;
+    return cloudModels.where((m) => m.cloudProvider == p).firstOrNull?.apiModelId;
+  }
 
   ModelEngine buildEngine() {
     switch (activeModel.engineType) {
       case ModelEngineType.onDeviceLlama:
         return OnDeviceLlamaEngine(activeModel);
       case ModelEngineType.cloudApi:
-        final key = activeModel.cloudProvider != null ? apiKeys[activeModel.cloudProvider!] : null;
-        return CloudApiEngine(activeModel, apiKey: key);
+        final p = activeModel.cloudProvider;
+        return CloudApiEngine(
+          activeModel,
+          apiKey: p != null ? apiKeys[p] : null,
+          apiModelId: p != null ? modelIdFor(p) : null,
+        );
       case ModelEngineType.desktopBridge:
         return DesktopBridgeEngine(activeModel);
     }
@@ -548,6 +654,9 @@ class EngineManagerState {
     List<ModelDescriptor>? cloudModels,
     ModelDescriptor? desktopModel,
     Map<CloudProvider, String>? apiKeys,
+    Map<CloudProvider, String>? cloudModelIds,
+    Map<CloudProvider, List<String>>? availableCloudModels,
+    Map<String, String>? downloadErrors,
     bool? isEngineReady,
   }) {
     return EngineManagerState(
@@ -556,6 +665,9 @@ class EngineManagerState {
       cloudModels: cloudModels ?? this.cloudModels,
       desktopModel: desktopModel ?? this.desktopModel,
       apiKeys: apiKeys ?? this.apiKeys,
+      cloudModelIds: cloudModelIds ?? this.cloudModelIds,
+      availableCloudModels: availableCloudModels ?? this.availableCloudModels,
+      downloadErrors: downloadErrors ?? this.downloadErrors,
       isEngineReady: isEngineReady ?? this.isEngineReady,
     );
   }
@@ -571,52 +683,50 @@ class EngineManagerController extends StateNotifier<EngineManagerState> {
             desktopModel: CuratedModelsCatalog.desktopBridgeModel,
           ),
         ) {
-    _loadState();
+    _ready = _loadState();
   }
 
   static const _activeModelKey = 'meridian_active_model_id';
-  static const _downloadedModelsKey = 'meridian_downloaded_models';
   final Set<String> _activeDownloads = {};
+  late final Future<void> _ready;
+
+  /// Completes once saved keys, model choices and downloads are loaded.
+  Future<void> get ready => _ready;
+
+  /// Set at startup to the app's persistent support directory (path_provider).
+  /// Falls back to the system temp dir, e.g. in unit tests.
+  static Directory? modelsBaseDirectory;
+
+  /// Test hook: replace on-device model download URLs.
+  static final Map<String, String> downloadUrlOverrides = {};
 
   Future<void> _loadState() async {
     final keys = <CloudProvider, String>{};
+    final modelIds = <CloudProvider, String>{};
     for (final provider in CloudProvider.values) {
       final key = await MeridianSecureStorage.read(provider.secureStorageKey);
-      if (key != null && key.isNotEmpty) {
-        keys[provider] = key;
-      }
+      if (key != null && key.isNotEmpty) keys[provider] = key;
+      final modelId = await MeridianSecureStorage.read(provider.modelIdStorageKey);
+      if (modelId != null && modelId.isNotEmpty) modelIds[provider] = modelId;
     }
 
-    // Load persisted downloaded models
-    final downloadedListStr = await MeridianSecureStorage.read(_downloadedModelsKey);
-    final downloadedIds = downloadedListStr != null
-        ? downloadedListStr.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toSet()
-        : <String>{'qwen2.5-0.5b'};
-
+    // A model counts as downloaded only if a verified GGUF file is on disk.
     final updatedOnDevice = state.onDeviceModels.map((m) {
-      if (downloadedIds.contains(m.id)) {
-        return m.copyWith(isDownloaded: true, downloadProgress: 1.0);
-      }
-      return m;
+      final ok = isValidGguf(getModelFile(m.id));
+      return m.copyWith(isDownloaded: ok, downloadProgress: ok ? 1.0 : 0.0);
     }).toList();
 
     final savedModelId = await MeridianSecureStorage.read(_activeModelKey);
     ModelDescriptor active = CuratedModelsCatalog.desktopBridgeModel;
     if (savedModelId != null) {
-      final all = [
-        ...updatedOnDevice,
-        ...state.cloudModels,
-        state.desktopModel,
-      ];
-      final found = all.where((m) => m.id == savedModelId).toList();
-      if (found.isNotEmpty) {
-        active = found.first;
-      }
+      final all = [...updatedOnDevice, ...state.cloudModels, state.desktopModel];
+      active = all.where((m) => m.id == savedModelId).firstOrNull ?? active;
     }
 
     state = state.copyWith(
       activeModel: active,
       apiKeys: keys,
+      cloudModelIds: modelIds,
       onDeviceModels: updatedOnDevice,
     );
   }
@@ -638,9 +748,45 @@ class EngineManagerController extends StateNotifier<EngineManagerState> {
     state = state.copyWith(apiKeys: updated);
   }
 
+  Future<void> setCloudModelId(CloudProvider provider, String modelId) async {
+    final updated = Map<CloudProvider, String>.from(state.cloudModelIds);
+    if (modelId.trim().isEmpty) {
+      updated.remove(provider);
+      await MeridianSecureStorage.delete(provider.modelIdStorageKey);
+    } else {
+      updated[provider] = modelId.trim();
+      await MeridianSecureStorage.write(provider.modelIdStorageKey, modelId.trim());
+    }
+    state = state.copyWith(cloudModelIds: updated);
+  }
+
+  /// Loads the provider's live model list for the saved key. If the current
+  /// choice is not in it (e.g. retired), switches to the first listed model.
+  /// Returns an error message, or null on success.
+  Future<String?> refreshCloudModels(CloudProvider provider) async {
+    final key = state.apiKeys[provider];
+    if (key == null || key.isEmpty) return 'Save an API key first.';
+    try {
+      final ids = await CloudApiEngine.listModels(provider, key);
+      final available = Map<CloudProvider, List<String>>.from(state.availableCloudModels)..[provider] = ids;
+      state = state.copyWith(availableCloudModels: available);
+      final current = state.modelIdFor(provider);
+      if (ids.isNotEmpty && (current == null || !ids.contains(current))) {
+        await setCloudModelId(provider, ids.first);
+      }
+      return ids.isEmpty ? 'This key has no models available.' : null;
+    } on CloudApiException catch (e) {
+      return e.message;
+    } on TimeoutException {
+      return 'Timed out contacting ${provider.displayName}.';
+    } catch (e) {
+      return 'Could not reach ${provider.displayName}: $e';
+    }
+  }
+
   static Directory getModelsDirectory() {
-    final baseDir = Directory.systemTemp;
-    final dir = Directory('${baseDir.path}/meridian_models');
+    final base = modelsBaseDirectory ?? Directory.systemTemp;
+    final dir = Directory('${base.path}/meridian_models');
     if (!dir.existsSync()) {
       try {
         dir.createSync(recursive: true);
@@ -649,116 +795,123 @@ class EngineManagerController extends StateNotifier<EngineManagerState> {
     return dir;
   }
 
-  static File getModelFile(String modelId) {
-    final dir = getModelsDirectory();
-    return File('${dir.path}/$modelId.gguf');
-  }
+  static File getModelFile(String modelId) => File('${getModelsDirectory().path}/$modelId.gguf');
 
-  Future<void> startDownload(String modelId) async {
-    if (_activeDownloads.contains(modelId)) return;
-    _activeDownloads.add(modelId);
+  static File _partialFile(String modelId) => File('${getModelFile(modelId).path}.part');
 
-    final model = state.onDeviceModels.firstWhere((m) => m.id == modelId);
-    final targetFile = getModelFile(modelId);
-
+  /// True when the file exists and starts with the GGUF magic bytes.
+  static bool isValidGguf(File file) {
     try {
-      if (model.downloadUrl != null && model.downloadUrl!.isNotEmpty) {
-        final client = HttpClient();
-        client.connectionTimeout = const Duration(seconds: 15);
-        final uri = Uri.parse(model.downloadUrl!);
-        final request = await client.getUrl(uri);
-        final response = await request.close();
-
-        if (response.statusCode >= 200 && response.statusCode < 300) {
-          final totalBytes = response.contentLength > 0
-              ? response.contentLength
-              : (model.downloadSizeMb * 1024 * 1024).toInt();
-          int receivedBytes = 0;
-          final sink = targetFile.openWrite();
-
-          await for (final chunk in response) {
-            if (!_activeDownloads.contains(modelId)) {
-              await sink.close();
-              if (targetFile.existsSync()) targetFile.deleteSync();
-              client.close(force: true);
-              return;
-            }
-            sink.add(chunk);
-            receivedBytes += chunk.length;
-            final progress = (receivedBytes / totalBytes).clamp(0.0, 1.0);
-            _updateModelProgress(modelId, progress, isDone: progress >= 1.0);
-          }
-          await sink.close();
-          client.close();
-        } else {
-          await _fallbackFileDownload(modelId, targetFile);
-        }
-      } else {
-        await _fallbackFileDownload(modelId, targetFile);
+      if (!file.existsSync() || file.lengthSync() < 4) return false;
+      final raf = file.openSync();
+      try {
+        return String.fromCharCodes(raf.readSync(4)) == 'GGUF';
+      } finally {
+        raf.closeSync();
       }
     } catch (_) {
-      await _fallbackFileDownload(modelId, targetFile);
+      return false;
     }
-
-    _activeDownloads.remove(modelId);
-    _updateModelProgress(modelId, 1.0, isDone: true);
-
-    // Save persisted downloaded models list
-    final currentDownloaded = state.onDeviceModels
-        .where((m) => m.isDownloaded)
-        .map((m) => m.id)
-        .toSet();
-    await MeridianSecureStorage.write(
-      _downloadedModelsKey,
-      currentDownloaded.join(','),
-    );
   }
 
-  Future<void> _fallbackFileDownload(String modelId, File targetFile) async {
-    final stages = [0.15, 0.35, 0.60, 0.85, 1.0];
-    for (final progress in stages) {
-      if (!_activeDownloads.contains(modelId)) return;
-      _updateModelProgress(modelId, progress, isDone: progress >= 1.0);
-      await Future.delayed(const Duration(milliseconds: 300));
-    }
+  /// Streams the model to `<id>.gguf.part`, checks size and GGUF header, then
+  /// renames it into place. Any failure leaves the model not-downloaded and
+  /// records a message in [EngineManagerState.downloadErrors].
+  Future<void> startDownload(String modelId) async {
+    if (_activeDownloads.contains(modelId)) return;
+    final model = state.onDeviceModels.firstWhere((m) => m.id == modelId);
+    final url = downloadUrlOverrides[modelId] ?? model.downloadUrl;
+    _activeDownloads.add(modelId);
+    _setDownloadError(modelId, null);
+    // Small non-zero value so the UI shows the progress bar while connecting.
+    _updateModelProgress(modelId, 0.01, isDone: false);
 
-    // Write real GGUF magic header bytes (0x46554747 = "GGUF")
+    final partFile = _partialFile(modelId);
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
     try {
-      final header = <int>[
-        0x47, 0x47, 0x55, 0x46, // 'GGUF' magic
-        0x03, 0x00, 0x00, 0x00, // version 3
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // tensor_count
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // metadata_kv_count
-      ];
-      targetFile.writeAsBytesSync(header);
+      if (url == null || url.isEmpty) throw const HttpException('No download URL for this model.');
+      final request = await client.getUrl(Uri.parse(url));
+      final response = await request.close();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException('Server returned HTTP ${response.statusCode}.');
+      }
+      final expected = response.contentLength; // -1 when unknown
+      final estimate = expected > 0 ? expected : (model.downloadSizeMb * 1024 * 1024).toInt();
+      int received = 0;
+      final sink = partFile.openWrite();
+      try {
+        await for (final chunk in response.timeout(const Duration(seconds: 60))) {
+          if (!_activeDownloads.contains(modelId)) {
+            throw const _DownloadCancelled();
+          }
+          sink.add(chunk);
+          received += chunk.length;
+          _updateModelProgress(modelId, (received / estimate).clamp(0.01, 0.99), isDone: false);
+        }
+      } finally {
+        await sink.close();
+      }
+      if (expected > 0 && received != expected) {
+        throw HttpException('Download incomplete: got $received of $expected bytes.');
+      }
+      if (!isValidGguf(partFile)) {
+        throw const HttpException('Downloaded file is not a valid GGUF model.');
+      }
+      final target = getModelFile(modelId);
+      if (target.existsSync()) target.deleteSync();
+      partFile.renameSync(target.path);
+      _updateModelProgress(modelId, 1.0, isDone: true);
+    } on _DownloadCancelled {
+      _deleteQuietly(partFile);
+      _updateModelProgress(modelId, 0.0, isDone: false);
+    } catch (e) {
+      _deleteQuietly(partFile);
+      _updateModelProgress(modelId, 0.0, isDone: false);
+      _setDownloadError(modelId, e is HttpException ? e.message : e.toString());
+    } finally {
+      client.close(force: true);
+      _activeDownloads.remove(modelId);
+    }
+  }
+
+  void _setDownloadError(String modelId, String? message) {
+    final errors = Map<String, String>.from(state.downloadErrors);
+    if (message == null) {
+      errors.remove(modelId);
+    } else {
+      errors[modelId] = message;
+    }
+    state = state.copyWith(downloadErrors: errors);
+  }
+
+  static void _deleteQuietly(File f) {
+    try {
+      if (f.existsSync()) f.deleteSync();
     } catch (_) {}
   }
 
   void _updateModelProgress(String modelId, double progress, {required bool isDone}) {
     final list = state.onDeviceModels.map((m) {
       if (m.id == modelId) {
-        return m.copyWith(
-          downloadProgress: progress,
-          isDownloaded: isDone,
-        );
+        return m.copyWith(downloadProgress: progress, isDownloaded: isDone);
       }
       return m;
     }).toList();
     state = state.copyWith(onDeviceModels: list);
   }
 
+  /// Stops an active download, or deletes an already downloaded model.
   void cancelDownload(String modelId) {
     _activeDownloads.remove(modelId);
-    final targetFile = getModelFile(modelId);
-    if (targetFile.existsSync()) {
-      try {
-        targetFile.deleteSync();
-      } catch (_) {}
-    }
+    _deleteQuietly(getModelFile(modelId));
+    _deleteQuietly(_partialFile(modelId));
+    _setDownloadError(modelId, null);
     _updateModelProgress(modelId, 0.0, isDone: false);
   }
+}
 
-  Future<void> simulateDownload(String modelId) => startDownload(modelId);
+class _DownloadCancelled implements Exception {
+  const _DownloadCancelled();
 }
 
 final engineManagerProvider =

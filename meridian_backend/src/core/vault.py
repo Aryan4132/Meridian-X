@@ -1,3 +1,4 @@
+import logging
 import os
 import json
 import base64
@@ -122,7 +123,7 @@ def _audit(action: str, key_name: str, status: str = "SUCCESS") -> None:
             status=status,
         )
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
 
 # ---------------------------------------------------------------------------
@@ -147,7 +148,7 @@ def save_secret(key: str, value: str, passphrase: Optional[str] = None) -> str:
             if isinstance(payload, dict) and "salt" in payload and "nonce" in payload and "ciphertext" in payload:
                 is_valid_json = True
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         if is_valid_json:
             try:
@@ -263,7 +264,7 @@ def load_all_secrets(passphrase: Optional[str] = None) -> Dict[str, str]:
                 save_secret("__MIGRATED__", str(_time.time()), passphrase)
                 return secrets
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         return {}
 
 
@@ -285,7 +286,7 @@ def get_vault_passphrase() -> str:
         if stored_key:
             return stored_key
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     api_key = os.environ.get("MERIDIAN_API_KEY", "DEFAULT_MERIDIAN_KEY")
     machine_identity = f"{platform.node()}:{getpass.getuser()}"
@@ -301,7 +302,7 @@ def get_vault_passphrase() -> str:
         keyring = importlib.import_module("keyring")
         keyring.set_password("meridian_vault", "master_key", derived_key)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     return derived_key
 

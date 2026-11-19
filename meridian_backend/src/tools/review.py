@@ -1,3 +1,4 @@
+import logging
 import os
 import glob
 import subprocess
@@ -51,7 +52,7 @@ def review_diff(repo_path: str) -> str:
         from src.tools.auto_reviewer import review_git_changes
         return review_git_changes(repo_path)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     try:
         cmd = ["git", "diff", "HEAD"]

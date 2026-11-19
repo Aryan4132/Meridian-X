@@ -108,15 +108,32 @@ class _ModelHubViewState extends ConsumerState<ModelHubView>
                       foregroundColor: Colors.black,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    onPressed: () {
-                      ref.read(engineManagerProvider.notifier).saveApiKey(provider, controller.text);
+                    onPressed: () async {
+                      final notifier = ref.read(engineManagerProvider.notifier);
+                      final messenger = ScaffoldMessenger.of(context);
+                      final key = controller.text;
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('${provider.displayName} API key saved securely.'),
+                      await notifier.saveApiKey(provider, key);
+                      if (key.trim().isEmpty) {
+                        messenger.showSnackBar(SnackBar(
+                          content: Text('${provider.displayName} API key removed.'),
                           backgroundColor: colors.surfaceLight,
-                        ),
-                      );
+                        ));
+                        return;
+                      }
+                      messenger.showSnackBar(SnackBar(
+                        content: Text('Key saved. Checking it with ${provider.displayName}...'),
+                        backgroundColor: colors.surfaceLight,
+                      ));
+                      final error = await notifier.refreshCloudModels(provider);
+                      messenger.hideCurrentSnackBar();
+                      messenger.showSnackBar(SnackBar(
+                        content: Text(error == null
+                            ? '${provider.displayName} key works. Model: ${ref.read(engineManagerProvider).modelIdFor(provider)}'
+                            : '${provider.displayName} key check failed: $error'),
+                        backgroundColor: error == null ? colors.surfaceLight : Colors.red.shade900,
+                        duration: const Duration(seconds: 5),
+                      ));
                     },
                     child: const Text('Save Encrypted Key', style: TextStyle(fontWeight: FontWeight.w600)),
                   ),
@@ -127,6 +144,64 @@ class _ModelHubViewState extends ConsumerState<ModelHubView>
         );
       },
     );
+  }
+
+  Future<void> _showModelPicker(BuildContext context, CloudProvider provider) async {
+    final notifier = ref.read(engineManagerProvider.notifier);
+    final colors = ref.read(themeProvider).colors;
+    final messenger = ScaffoldMessenger.of(context);
+    var state = ref.read(engineManagerProvider);
+    if ((state.apiKeys[provider] ?? '').isEmpty) {
+      _showApiKeyModal(context, provider);
+      return;
+    }
+    if ((state.availableCloudModels[provider] ?? const []).isEmpty) {
+      final error = await notifier.refreshCloudModels(provider);
+      if (error != null) {
+        messenger.showSnackBar(SnackBar(
+          content: Text('Could not load ${provider.displayName} models: $error'),
+          backgroundColor: Colors.red.shade900,
+        ));
+        return;
+      }
+      state = ref.read(engineManagerProvider);
+    }
+    final ids = state.availableCloudModels[provider] ?? const <String>[];
+    final current = state.modelIdFor(provider);
+    if (!context.mounted) return;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: colors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+              child: Text(
+                '${provider.displayName} models (${ids.length})',
+                style: TextStyle(color: colors.textPrimary, fontWeight: FontWeight.w700, fontSize: 16),
+              ),
+            ),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: ids.length,
+                itemBuilder: (_, i) => ListTile(
+                  dense: true,
+                  title: Text(ids[i], style: TextStyle(color: colors.textPrimary, fontSize: 13)),
+                  trailing: ids[i] == current ? Icon(Icons.check, color: colors.primaryAccent, size: 18) : null,
+                  onTap: () => Navigator.pop(ctx, ids[i]),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) await notifier.setCloudModelId(provider, picked);
   }
 
   @override
@@ -336,6 +411,10 @@ class _ModelHubViewState extends ConsumerState<ModelHubView>
                         );
                       },
                       onCancelDownload: () => ref.read(engineManagerProvider.notifier).cancelDownload(model.id),
+                      detailText: engineState.downloadErrors[model.id] != null
+                          ? 'Download failed: ${engineState.downloadErrors[model.id]}'
+                          : null,
+                      detailIsError: true,
                     );
                   },
                 ),
@@ -364,6 +443,12 @@ class _ModelHubViewState extends ConsumerState<ModelHubView>
                       onSelect: () => ref.read(engineManagerProvider.notifier).selectModel(model),
                       onConfigureKey: model.cloudProvider != null
                           ? () => _showApiKeyModal(context, model.cloudProvider!)
+                          : null,
+                      detailText: model.cloudProvider != null
+                          ? 'Model: ${engineState.modelIdFor(model.cloudProvider!) ?? 'not set'}'
+                          : null,
+                      onChangeModel: model.cloudProvider != null
+                          ? () => _showModelPicker(context, model.cloudProvider!)
                           : null,
                     );
                   },
@@ -506,6 +591,9 @@ class _ModelCard extends StatelessWidget {
   final VoidCallback? onCancelDownload;
   final VoidCallback? onConfigureKey;
   final bool? hasApiKey;
+  final String? detailText;
+  final bool detailIsError;
+  final VoidCallback? onChangeModel;
 
   const _ModelCard({
     required this.model,
@@ -517,6 +605,9 @@ class _ModelCard extends StatelessWidget {
     this.onCancelDownload,
     this.onConfigureKey,
     this.hasApiKey,
+    this.detailText,
+    this.detailIsError = false,
+    this.onChangeModel,
   });
 
   @override
@@ -597,6 +688,32 @@ class _ModelCard extends StatelessWidget {
             model.description,
             style: TextStyle(color: colors.textSecondary, fontSize: 12),
           ),
+          if (detailText != null) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    detailText!,
+                    style: TextStyle(
+                      color: detailIsError ? Colors.redAccent : colors.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (onChangeModel != null)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.primaryAccent,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: onChangeModel,
+                    child: const Text('Change', style: TextStyle(fontSize: 12)),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,

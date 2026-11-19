@@ -1,3 +1,4 @@
+import logging
 import os
 import platform
 import time
@@ -243,7 +244,7 @@ def detect_user_language(prompt: str) -> str:
         if pref_lang in ["en", "english", "en-us", "en-gb"]:
             return "ENGLISH"
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # 2. Strong Hinglish vocabulary words (pure Hindi romanized markers, zero English collision)
     hinglish_keywords = {
@@ -350,7 +351,7 @@ def build_system_prompt(prompt: str, brain_model: str, ollama_host: str, tools_d
         from src.core.proactive import get_active_window_title
         active_window = get_active_window_title() or "None"
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     
     # Workspace
     workspace = os.getcwd()
@@ -458,7 +459,7 @@ def get_local_only_mode() -> bool:
         if val is not None:
             return str(val).lower() == "true"
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return _LOCAL_ONLY_MODE
 
 def set_local_only_mode(enabled: bool) -> bool:
@@ -501,7 +502,7 @@ def get_proactive_mode() -> bool:
         if val is not None:
             return str(val).lower() == "true"
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return _PROACTIVE_MODE
 
 def set_proactive_mode(enabled: bool) -> bool:

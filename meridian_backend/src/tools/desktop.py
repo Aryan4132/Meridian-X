@@ -1,3 +1,4 @@
+import logging
 import os
 import mss
 import mss.tools
@@ -313,4 +314,4 @@ def explain_active_screen(focus_area: Optional[str] = None) -> str:
             try:
                 os.remove(temp_img)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)

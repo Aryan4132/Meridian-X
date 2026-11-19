@@ -241,7 +241,7 @@ async def analyze_screen_multimodal(
             if cropped_temp and os.path.exists(cropped_temp):
                 os.remove(cropped_temp)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
 
 async def capture_and_analyze_screen(crop_box: Optional[Dict[str, int]] = None):

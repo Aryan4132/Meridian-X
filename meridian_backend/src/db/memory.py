@@ -1,3 +1,4 @@
+import logging
 import time
 import json
 from datetime import datetime
@@ -21,7 +22,7 @@ def summarize_daily_journal_entry() -> dict:
         if db is not None:
             db["daily_journals"].update_one({"date": today_str}, {"$set": journal}, upsert=True)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return journal
 
 def consolidate_memory_sleep_cycle():

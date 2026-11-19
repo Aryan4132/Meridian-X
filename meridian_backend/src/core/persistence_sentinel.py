@@ -73,7 +73,7 @@ def build_persistence_baseline() -> Dict[str, Dict[str, Any]]:
                         except OSError:
                             break
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     logger.info(f"[Persistence Sentinel] Baseline recorded with {len(_PERSISTENCE_BASELINE)} autorun items.")
     return dict(_PERSISTENCE_BASELINE)

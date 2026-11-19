@@ -5,6 +5,10 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 class WebSocketClient {
   WebSocketChannel? _channel;
+  StreamSubscription<dynamic>? _subscription;
+  // Bumped on every connect/disconnect so events from a replaced socket
+  // (e.g. a failed port probe closing late) can't affect the current one.
+  int _generation = 0;
   final StreamController<Map<String, dynamic>> _messageController = StreamController<Map<String, dynamic>>.broadcast();
   bool _isConnected = false;
 
@@ -54,24 +58,28 @@ class WebSocketClient {
     try {
       await disconnect();
       final Uri uri = normalizeWsUri(wsUrl, token: token, deviceId: deviceId);
+      final generation = ++_generation;
       _channel = WebSocketChannel.connect(uri);
 
-      _channel!.stream.listen(
+      _subscription = _channel!.stream.listen(
         (data) {
+          if (generation != _generation) return;
           try {
             final Map<String, dynamic> decoded = jsonDecode(data.toString());
-            _messageController.add(decoded);
+            _emit(decoded);
           } catch (e) {
-            _messageController.add({'type': 'raw', 'content': data.toString()});
+            _emit({'type': 'raw', 'content': data.toString()});
           }
         },
         onError: (error) {
+          if (generation != _generation) return;
           _isConnected = false;
-          _messageController.add({'type': 'error', 'message': error.toString()});
+          _emit({'type': 'error', 'message': error.toString()});
         },
         onDone: () {
+          if (generation != _generation) return;
           _isConnected = false;
-          _messageController.add({'type': 'disconnected'});
+          _emit({'type': 'disconnected'});
         },
       );
 
@@ -86,6 +94,10 @@ class WebSocketClient {
     }
   }
 
+  void _emit(Map<String, dynamic> event) {
+    if (!_messageController.isClosed) _messageController.add(event);
+  }
+
   void sendMessage(Map<String, dynamic> message) {
     if (_channel != null && _isConnected) {
       _channel!.sink.add(jsonEncode(message));
@@ -94,6 +106,10 @@ class WebSocketClient {
 
   Future<void> disconnect() async {
     _isConnected = false;
+    _generation++;
+    final sub = _subscription;
+    _subscription = null;
+    unawaited(sub?.cancel());
     try {
       await _channel?.sink.close().timeout(const Duration(seconds: 2));
     } catch (_) {

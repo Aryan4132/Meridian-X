@@ -117,3 +117,6 @@ TIMELINE.md
 KANBAN.md
 meridian_backend/meridian_frontend/
 .agents/
+
+# Runtime data written by tools (bills, trips, screenshot memory, ...)
+meridian_backend/src/data/

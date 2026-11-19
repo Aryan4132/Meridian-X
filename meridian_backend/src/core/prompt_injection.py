@@ -68,6 +68,6 @@ def sanitize_prompt(prompt: str) -> Tuple[str, bool, List[str]]:
                 status="BLOCKED" if any("JAILBREAK" in c for c in categories) else "FLAGGED"
             )
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     return cleaned, is_detected, categories

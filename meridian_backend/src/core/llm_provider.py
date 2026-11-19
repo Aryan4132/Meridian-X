@@ -82,7 +82,7 @@ async def generate_completion_stream(
         yield f"Error: Local-Only Air-Gap Mode is active. Remote Ollama host endpoint '{ollama_host}' is hard-blocked."
         return
   except Exception:
-    pass
+    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
   async def stream_with_retries(url: str, method: str = "POST", headers: Optional[dict] = None, json_payload: Optional[dict] = None) -> AsyncGenerator[bytes, None]:
 
@@ -131,7 +131,7 @@ async def generate_completion_stream(
       from database import get_brain_model
       fallback_model = get_brain_model()
     except Exception:
-      pass
+      logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     if not fallback_model:
       try:
         async with httpx.AsyncClient(timeout=3.0) as client:
@@ -145,7 +145,7 @@ async def generate_completion_stream(
             if available:
               fallback_model = available[0]
       except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     yield f"\n[System Warning: Remote provider '{provider}' failed. Falling back to local Ollama '{fallback_model}'...]\n"
     
@@ -167,7 +167,7 @@ async def generate_completion_stream(
         if chunk:
           yield chunk
       except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
   # --- Provider Specific Implementations ---
 
@@ -197,7 +197,7 @@ async def generate_completion_stream(
           if chunk:
             yield chunk
         except Exception:
-          pass
+          logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     finally:
       await generator.aclose()
 
@@ -409,7 +409,7 @@ async def generate_completion_stream(
                 success = True
                 yield chunk
           except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         else: # OpenAI, Gemini, DeepSeek compatible formats
           if line.startswith("data: "):
             line = line[6:].strip()
@@ -422,7 +422,7 @@ async def generate_completion_stream(
               success = True
               yield chunk
           except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             
     except Exception as exc:
       err_msg = f"Error: Exception during stream: {exc}"

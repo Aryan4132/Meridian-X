@@ -10,6 +10,19 @@ from fastapi import FastAPI
 from src.core.mcp_client import mcp_manager
 from src.api.deps import ENV_KEY_MAP
 
+logger = logging.getLogger("meridian.startup")
+
+# Startup step name -> error text, for every step that failed. Served by
+# GET /api/system/startup-status so failures are visible in the UI instead of
+# only scrolling past on the console.
+STARTUP_FAILURES: dict = {}
+
+
+def _fail(name: str, err: Exception) -> None:
+    STARTUP_FAILURES[name] = f"{type(err).__name__}: {err}"
+    logger.warning("Startup step failed: %s", name, exc_info=err)
+    print(f"[Startup] FAILED {name}: {err}")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -27,7 +40,7 @@ async def lifespan(app: FastAPI):
                     os.environ[env_key] = str(val)
                     print(f"[Startup] Loaded {env_key} from database profile.")
     except Exception as e:
-        print("[Startup] Failed to load database profile keys into env:", e)
+        _fail("load database profile keys into env", e)
 
     # 2. Encrypted Vault Custom Keys
     try:
@@ -35,7 +48,7 @@ async def lifespan(app: FastAPI):
         inject_vault_keys_to_env()
         print("[Startup] Loaded encrypted Vault custom API keys into environment.")
     except Exception as e:
-        print("[Startup] Failed to inject Vault keys:", e)
+        _fail("inject Vault keys", e)
 
     # 3. System Logger Setup
     try:
@@ -49,7 +62,7 @@ async def lifespan(app: FastAPI):
         logging.info(f"Log File Location: {log_file}")
         logging.info("=========================================")
     except Exception as e:
-        print("Failed to initialize logging:", e)
+        _fail("initialize logging", e)
 
     # 4. Proactive Event Loop Binding
     try:
@@ -57,7 +70,7 @@ async def lifespan(app: FastAPI):
         set_main_event_loop(asyncio.get_running_loop())
         print("[Startup] Bound main FastAPI event loop to proactive publisher.")
     except Exception as e:
-        print("Failed to bind proactive event loop:", e)
+        _fail("bind proactive event loop", e)
 
     # 5. Smart Clipboard Monitoring
     try:
@@ -69,21 +82,21 @@ async def lifespan(app: FastAPI):
         else:
             print("[Startup] Clipboard monitoring idle (smart_clipboard_enabled is false).")
     except Exception as e:
-        print("Failed to start clipboard monitoring:", e)
+        _fail("start clipboard monitoring", e)
 
     # 6. Task Scheduler
     try:
         from src.core.scheduler import start_scheduler
         start_scheduler()
     except Exception as e:
-        print("Failed to start scheduler:", e)
+        _fail("start scheduler", e)
 
     # 7. Plugins Autodiscovery
     try:
         from src.tools.registry import ensure_plugins_loaded
         ensure_plugins_loaded()
     except Exception as e:
-        print("Failed to auto-discover plugins:", e)
+        _fail("auto-discover plugins", e)
 
     # 8. Workspace Knowledge Graph Scan
     try:
@@ -96,14 +109,14 @@ async def lifespan(app: FastAPI):
         threading.Thread(target=scan_workspaces, args=(parent_dir,), daemon=True).start()
         print("Triggered initial workspace Knowledge Graph scan.")
     except Exception as e:
-        print("Failed to trigger initial workspace scan:", e)
+        _fail("trigger initial workspace scan", e)
 
     # 9. MCP Servers Connection
     try:
         await mcp_manager.initialize()
         print("Initialized MCP servers connection.")
     except Exception as e:
-        print("Failed to initialize MCP servers:", e)
+        _fail("initialize MCP servers", e)
 
     # 10. P2P Mesh Sync
     try:
@@ -114,14 +127,14 @@ async def lifespan(app: FastAPI):
         else:
             print("[Startup] P2P mesh sync idle (enable with P2P_ENABLED=true).")
     except Exception as e:
-        print("Failed to start P2P sync node:", e)
+        _fail("start P2P sync node", e)
 
     # 11. Filesystem Watcher
     try:
         from src.core.watcher import start_workspace_watcher
         start_workspace_watcher(".")
     except Exception as e:
-        print("Failed to start workspace watcher:", e)
+        _fail("start workspace watcher", e)
 
     # 12. Wake Word Monitoring
     try:
@@ -136,7 +149,7 @@ async def lifespan(app: FastAPI):
         else:
             print("[Startup] Wake word monitoring idle (enable in Settings).")
     except Exception as e:
-        print("Failed to start wake word monitoring:", e)
+        _fail("start wake word monitoring", e)
 
     # 13. External Bot Bridges (Telegram, Discord)
     if not os.environ.get("TELEGRAM_BOT_TOKEN"):
@@ -154,13 +167,13 @@ async def lifespan(app: FastAPI):
         from src.core.telegram_bridge import start_telegram_bridge
         start_telegram_bridge()
     except Exception as e:
-        print("Failed to start Telegram bridge:", e)
+        _fail("start Telegram bridge", e)
 
     try:
         from src.core.discord_bridge import start_discord_bridge
         start_discord_bridge()
     except Exception as e:
-        print("Failed to start Discord bridge:", e)
+        _fail("start Discord bridge", e)
 
     # 14. Offline Docs Indexer Scan
     try:
@@ -174,7 +187,7 @@ async def lifespan(app: FastAPI):
         else:
             print(f"[Docs Indexer] No offline docs folder found at: {docs_dir}")
     except Exception as e:
-        print("Failed to trigger doc indexer:", e)
+        _fail("trigger doc indexer", e)
 
     # 15. Pre-warm Models (TTS & STT in background thread)
     try:
@@ -185,17 +198,17 @@ async def lifespan(app: FastAPI):
                 get_tts_engine()
                 print("[Pre-Warming] Local TTS engine ready.")
             except Exception as tts_err:
-                print("[Pre-Warming] Failed to pre-warm local TTS engine:", tts_err)
+                _fail("pre-warm local TTS engine", tts_err)
             try:
                 from src.voice.stt import get_whisper_model
                 get_whisper_model()
                 print("[Pre-Warming] Local Whisper STT model ready.")
             except Exception as stt_err:
-                print("[Pre-Warming] Failed to pre-warm local Whisper model:", stt_err)
+                _fail("pre-warm local Whisper model", stt_err)
 
         threading.Thread(target=prewarm_models, daemon=True).start()
     except Exception as e:
-        print("[Pre-Warming] Failed to start pre-warming thread:", e)
+        _fail("start pre-warming thread", e)
 
     yield
 

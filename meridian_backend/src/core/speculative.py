@@ -1,3 +1,4 @@
+import logging
 import re
 import json
 import asyncio
@@ -17,7 +18,7 @@ def try_parse_partial_json(partial_str: str) -> Dict[str, Any]:
     try:
         return json.loads(partial_str)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     
     # Attempt to close open braces and brackets
     balanced = partial_str
@@ -120,7 +121,7 @@ async def preheat_tool(tool_name: str, partial_args_str: str):
                 importlib.import_module("pyperclip")
                 print(f"[Speculative Engine] Clipboard module pre-imported for: {tool_name}")
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     except Exception as e:
         print(f"[Speculative Engine] Speculative preheat failed: {e}")

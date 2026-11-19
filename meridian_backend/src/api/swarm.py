@@ -112,7 +112,7 @@ def get_p2p_pairing_info():
         host_ip = s.getsockname()[0]
         s.close()
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     try:
         from src.core.p2p import P2P_PORT
         port = P2P_PORT

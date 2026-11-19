@@ -1,3 +1,4 @@
+import logging
 import os
 from typing import Optional, List
 from fastapi import APIRouter, HTTPException
@@ -190,7 +191,7 @@ def clipboard_clear():
             try:
                 db["smart_clipboard"].delete_many({})
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         conn = get_sqlite_conn()
         conn.execute("DELETE FROM clipboard_history;")
         conn.commit()

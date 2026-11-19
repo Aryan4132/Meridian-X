@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 
@@ -20,7 +21,7 @@ def parse_imports_in_file(file_path: str) -> list:
                             if module and module not in imports:
                                 imports.append(module)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     elif ext in [".js", ".jsx", ".ts", ".tsx"]:
         # Heuristics for JS/TS imports
         try:
@@ -38,7 +39,7 @@ def parse_imports_in_file(file_path: str) -> list:
                         if module and module not in imports:
                             imports.append(module)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             
     return imports
 

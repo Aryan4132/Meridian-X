@@ -1,3 +1,4 @@
+import logging
 import json
 import time
 import re
@@ -179,7 +180,7 @@ def hybrid_search_knowledge_base(query: str, limit: int = 5, bm25_weight: float 
                 for rank, r in enumerate(fts_rows):
                     sparse_ranks[int(r[0])] = rank + 1
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         if not sparse_ranks:
             bm25_scores = compute_bm25_scores(query, all_rows)
@@ -212,7 +213,7 @@ def hybrid_search_knowledge_base(query: str, limit: int = 5, bm25_weight: float 
                 try:
                     meta_dict = json.loads(meta_val)
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             elif isinstance(meta_val, dict):
                 meta_dict = meta_val
             results.append({

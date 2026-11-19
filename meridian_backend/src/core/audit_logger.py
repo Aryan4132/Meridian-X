@@ -43,9 +43,9 @@ def _get_last_hmac_from_file(log_path: str) -> str:
                         if data.get("hmac"):
                             return data["hmac"]
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return "0" * 64
 
 def verify_audit_chain(log_path: str = "") -> tuple[bool, str]:
@@ -92,7 +92,7 @@ def monitor_rogue_subprocesses() -> list:
                 rogue.append(child.name())
                 log_sensitive_action("SECURITY_VIOLATION", "rogue_subprocess_detected", {"proc_name": child.name(), "pid": child.pid}, "FAILED")
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return rogue
 
 def log_sensitive_action(

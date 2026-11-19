@@ -85,8 +85,8 @@ def shutdown_logger():
             handler.close()
             root_logger.removeHandler(handler)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     try:
         logging.shutdown()
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)

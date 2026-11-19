@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import numpy as np
@@ -16,7 +17,7 @@ def get_ollama_client_host() -> str:
             if db_host:
                 host = str(db_host)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     if not host:
         host = "http://127.0.0.1:11434"
 
@@ -87,7 +88,7 @@ def get_embedding(text: str) -> Optional[List[float]]:
             from src.db.profile import get_user_profile
             embed_model = get_user_profile("embedding_model")
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     if not embed_model or str(embed_model).startswith("for ex"):
         embed_model = "nomic-embed-text"
 
@@ -98,7 +99,7 @@ def get_embedding(text: str) -> Optional[List[float]]:
             from src.db.profile import get_user_profile
             openai_key = get_user_profile("openai_key")
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     if openai_key and ("text-embedding" in str(embed_model) or "openai" in str(embed_model)):
         vec = _get_openai_embedding(text, openai_key, model_name=str(embed_model))
         if vec is not None:
@@ -111,7 +112,7 @@ def get_embedding(text: str) -> Optional[List[float]]:
             from src.db.profile import get_user_profile
             embed_model = get_user_profile("embedding_model")
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     if not embed_model or str(embed_model).startswith("for ex"):
         embed_model = "nomic-embed-text"
 
@@ -134,7 +135,7 @@ def get_embedding(text: str) -> Optional[List[float]]:
         if len(embeddings) > 0:
             return list(embeddings[0])
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     return _get_fallback_embedding(text)
 

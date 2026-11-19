@@ -1,3 +1,4 @@
+import logging
 import os
 import json
 import asyncio
@@ -72,7 +73,7 @@ def parse_sse_events_for_chat(events: Any) -> Tuple[str, List[Dict[str, Any]]]:
                     if isinstance(parsed, dict):
                         thoughts.append(parsed)
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             elif event_type == "text":
                 try:
                     parsed = json.loads(payload)
@@ -96,14 +97,14 @@ async def chat(request: ChatRequest):
                 from src.voice.wakeword import resume_wakeword
                 resume_wakeword()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             return shortcut
 
         try:
             from src.voice.wakeword import pause_wakeword
             pause_wakeword()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         # Resolve modelSettings if missing
         modelSettings = request.modelSettings
@@ -142,7 +143,7 @@ async def chat(request: ChatRequest):
             from src.voice.wakeword import resume_wakeword
             resume_wakeword()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         return {"text": accumulated_text, "thoughts": thoughts}
     except Exception as e:
@@ -151,7 +152,7 @@ async def chat(request: ChatRequest):
             from src.voice.wakeword import resume_wakeword
             resume_wakeword()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/api/chat/stream")
@@ -168,7 +169,7 @@ def chat_stream(request: ChatRequest):
                 from src.voice.wakeword import resume_wakeword
                 resume_wakeword()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         return StreamingResponse(shortcut_generator(), media_type="text/event-stream")
 
     modelSettings = request.modelSettings
@@ -198,19 +199,19 @@ def chat_stream(request: ChatRequest):
             client = get_ollama_client()
             brain_model = resolve_local_model_name(brain_model, client)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     try:
         from src.core.proactive import record_user_activity
         record_user_activity()
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     try:
         from src.voice.wakeword import pause_wakeword
         pause_wakeword()
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     async def run_react_agent_loop_wrapped(*args, **kwargs):
         from src.core.loop_stream import reset_cancel_flag
@@ -239,7 +240,7 @@ def chat_stream(request: ChatRequest):
                 from src.core.loop import interrupt_agent_loop
                 interrupt_agent_loop()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             if not isinstance(e, (asyncio.CancelledError, GeneratorExit)):
                 err_msg = json.dumps({"chat": f"\n[Stream Error: {str(e)}]\n", "speech": "", "lang": "en"})
                 yield f"event: text\ndata: {err_msg}\n\n"
@@ -249,7 +250,7 @@ def chat_stream(request: ChatRequest):
                 from src.voice.wakeword import resume_wakeword
                 resume_wakeword()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     return StreamingResponse(
         run_react_agent_loop_wrapped(

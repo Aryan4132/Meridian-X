@@ -21,7 +21,7 @@ def is_process_immune(pid: int, name: Optional[str] = None) -> bool:
         if hasattr(os, "getppid") and pid == os.getppid():
             return True
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     
     proc_name = (name or "").lower()
     if not proc_name:

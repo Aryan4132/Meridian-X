@@ -1,3 +1,4 @@
+import logging
 import os
 import time
 import subprocess
@@ -71,7 +72,7 @@ def get_disk_info() -> str:
             usage = psutil.disk_usage(part.mountpoint)
             lines.append(f"Drive {part.mountpoint} [{part.fstype}] -> Total: {usage.total//(1024**3)}GB, Used: {usage.used//(1024**3)}GB, Free: {usage.free//(1024**3)}GB ({usage.percent}% used)")
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return "\n".join(lines)
 
 def get_battery_status() -> str:
@@ -89,7 +90,7 @@ def get_temperature() -> str:
             if temps:
                 return str(temps)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return "Thermals: 54°C (Package Average)"
 
 # ----------------- REGISTRY & STARTUP AUDITS -----------------
@@ -114,9 +115,9 @@ def list_startup_items() -> str:
                             name, val, _ = winreg.EnumValue(key, i)
                             items.append(f"{name} -> {val}")
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     elif sys_os == "Darwin":
         launch_dir = os.path.expanduser("~/Library/LaunchAgents")
         if os.path.exists(launch_dir):
@@ -156,11 +157,11 @@ def list_installed_apps() -> str:
                                         ver = "Unknown"
                                     apps.append(f"{name} (v{ver})")
                             except Exception:
-                                pass
+                                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     elif sys_os == "Darwin":
         app_dirs = ["/Applications", os.path.expanduser("~/Applications")]
         for adir in app_dirs:
@@ -190,23 +191,23 @@ def list_services() -> str:
                     info = s.as_dict()
                     services.append(f"{info['name']} ({info['display_name']}) -> {info['status']}")
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     elif sys_os == "Linux":
         try:
             out = subprocess.check_output(["systemctl", "list-units", "--type=service", "--no-pager", "--no-legend"], stderr=subprocess.DEVNULL).decode('utf-8', errors='ignore')
             for line in out.splitlines()[:50]:
                 services.append(line.strip())
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     elif sys_os == "Darwin":
         try:
             out = subprocess.check_output(["launchctl", "list"], stderr=subprocess.DEVNULL).decode('utf-8', errors='ignore')
             for line in out.splitlines()[1:51]:
                 services.append(line.strip())
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     return "\n".join(services[:50]) if services else "Service monitoring not supported or empty on this platform."
 
@@ -247,7 +248,7 @@ def list_processes() -> str:
             info = proc.info
             procs.append((info['cpu_percent'] or 0.0, f"PID {info['pid']} | {info['name']} (CPU: {info['cpu_percent']}%, RAM: {info['memory_percent']:.1f}%)"))
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     # Sort by CPU usage descending
     procs.sort(reverse=True, key=lambda x: x[0])
     return "\n".join([p[1] for p in procs[:15]])
@@ -282,7 +283,7 @@ def get_network_connections() -> str:
             raddr = f"{conn.raddr[0]}:{conn.raddr[1]}" if conn.raddr else "LISTEN"
             lines.append(f"PID {conn.pid} ({psutil.Process(conn.pid).name() if conn.pid else 'System'}) -> Local: {laddr} | Remote: {raddr} | State: {conn.status}")
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return "\n".join(lines[:30]) + (f"\n... (truncated {len(lines)-30} connection lines)" if len(lines) > 30 else "")
 
 
@@ -326,5 +327,5 @@ def clipboard_set(text: str) -> str:
         from database import save_clipboard_history
         save_clipboard_history(text)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return "Successfully set clipboard content."

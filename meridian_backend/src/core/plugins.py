@@ -1,3 +1,4 @@
+import logging
 import os
 import importlib
 import importlib.util
@@ -190,6 +191,6 @@ def stop_plugin_hot_reload():
             _observer.stop()
             _observer.join(timeout=2.0)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         _observer = None
         print("[Plugins] Auto hot-reload daemon observer stopped.")

@@ -227,7 +227,7 @@ def _listen_loop():
         if custom_phrase:
             wakeword_phrase_val = str(custom_phrase)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     while WAKEWORD_ACTIVE:
         if WAKEWORD_PAUSED:
@@ -260,7 +260,7 @@ def _listen_loop():
                             from src.voice.tts import stop_active_tts
                             stop_active_tts()
                         except Exception:
-                            pass
+                            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                         publish_nudge_sync(
                             nudge_type="wakeword",
                             title="🎙️ Continuous Follow-Up Listening",
@@ -284,7 +284,7 @@ def _listen_loop():
                             from src.voice.tts import stop_active_tts
                             stop_active_tts()
                         except Exception:
-                            pass
+                            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                         
                         publish_nudge_sync(
                             nudge_type="wakeword",

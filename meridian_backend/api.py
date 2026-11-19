@@ -1,3 +1,14 @@
+import sys
+
+# Windows consoles default to cp1252, which can't encode the emoji used in some
+# log messages; each one would otherwise print a "Logging error" traceback.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 import os
 import time
 import uuid
@@ -179,7 +190,10 @@ app.include_router(websockets_router)
 
 if __name__ == "__main__":
     import uvicorn
-    bind_host = os.environ.get("MERIDIAN_BIND_HOST", os.environ.get("HOST", "0.0.0.0"))
+    # Loopback by default. Set MERIDIAN_BIND_HOST=0.0.0.0 in .env to let the
+    # mobile companion reach this machine over the LAN (all routes still
+    # require the API key / pairing token from non-loopback peers).
+    bind_host = os.environ.get("MERIDIAN_BIND_HOST", os.environ.get("HOST", "127.0.0.1"))
     port_raw = os.environ.get("MERIDIAN_PORT", os.environ.get("PORT", "4132"))
     try:
         bind_port = int(port_raw)

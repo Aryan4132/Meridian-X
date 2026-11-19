@@ -1,3 +1,4 @@
+import logging
 import platform
 import subprocess
 import csv
@@ -239,7 +240,7 @@ def win_list_tasks_raw() -> list:
                     try:
                         goal = cmd_val.split("--goal", 1)[1].strip().strip('"')
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                 if not goal:
                     goal = cmd_val
                     

@@ -1,3 +1,4 @@
+import logging
 import os
 import json
 import uuid
@@ -270,7 +271,7 @@ async def handle_workflow_webhook_ingress_api(workflow_id: str, request: Request
             from src.core.audit_logger import log_sensitive_action
             log_sensitive_action("SECURITY_AUDIT", "webhook_signature_rejected", {"workflow_id": workflow_id}, "FAILED")
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         raise HTTPException(status_code=401, detail="Unauthorized: missing or invalid X-Webhook-Signature.")
     try:
         payload = json.loads(raw_body.decode("utf-8")) if raw_body else {}

@@ -3,6 +3,7 @@ loop_parser.py — Parsing, Model Resolution, and Response Formatting Sub-module
 Extracts structured JSON/XML tool calls, handles model name tag matching,
 and formats final speech and text responses.
 """
+import logging
 
 import re
 import json
@@ -165,7 +166,7 @@ def repair_and_extract_json(text: str) -> Optional[Dict[str, Any]]:
         if isinstance(data, dict):
             return data
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # 2. Normalize common malformed action shell("...") patterns and unescaped quotes
     def _fix_shell_action(m: re.Match) -> str:
@@ -188,7 +189,7 @@ def repair_and_extract_json(text: str) -> Optional[Dict[str, Any]]:
         if isinstance(data, dict):
             return data
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # 3. Substring between outer braces
     start_idx = repaired.find('{')
@@ -200,7 +201,7 @@ def repair_and_extract_json(text: str) -> Optional[Dict[str, Any]]:
             if isinstance(data, dict):
                 return data
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # 4. Strip trailing unbalanced brackets (e.g. from proactive_suggestions array dumps)
     stripped = repaired.rstrip(']}').strip()
@@ -212,7 +213,7 @@ def repair_and_extract_json(text: str) -> Optional[Dict[str, Any]]:
                     return {"proactive_suggestions": [data]}
                 return data
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # 5. Model returned a list: [{"title": ...}]
     if repaired.startswith('[') and repaired.endswith(']'):
@@ -221,7 +222,7 @@ def repair_and_extract_json(text: str) -> Optional[Dict[str, Any]]:
             if isinstance(data, list):
                 return {"proactive_suggestions": data}
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # 6. Regex extraction of key fields
     chat_match = re.search(r'"chat"\s*:\s*"((?:[^"\\]|\\.)*)"', repaired)
@@ -239,7 +240,7 @@ def repair_and_extract_json(text: str) -> Optional[Dict[str, Any]]:
             try:
                 res["proactive_suggestions"] = json.loads(sug_match.group(1))
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         return res
 
     # 7. Check if text is only a suggestion object: {"title": "...", "action": "..."}
@@ -644,7 +645,7 @@ def fallback_extract_tool_calls(text: str) -> List[tuple[str, str]]:
                     elif isinstance(args_obj, str):
                         _add_call(str(tool), args_obj)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # Pattern 2: OpenAI / Ollama <tool_call> tags
     tool_call_tags = re.findall(r"<tool_call>([\s\S]*?)</tool_call>", text, flags=re.IGNORECASE)
@@ -657,7 +658,7 @@ def fallback_extract_tool_calls(text: str) -> List[tuple[str, str]]:
                 if tool:
                     _add_call(str(tool), json.dumps(args) if isinstance(args, dict) else str(args))
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # Pattern 3: Relaxed XML: <call:name ...>...</call:name> or <call name="xyz">
     xml_calls = re.findall(r"<call:([a-zA-Z0-9_]+)(?:\s+([^>]*?))?>([\s\S]*?)(?:</call:\1>|</call>|(?=<call:)|(?=<finish>)|$)", text, flags=re.IGNORECASE)

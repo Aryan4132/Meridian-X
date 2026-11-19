@@ -1,3 +1,4 @@
+import logging
 import os
 import json
 import asyncio
@@ -95,7 +96,7 @@ def interrupt_agent_loop(session_id: Optional[str] = None):
         from src.voice.tts import stop_active_tts
         stop_active_tts()
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     # Clean up spawned child processes (Playwright, subagent runners, shell jobs)
     try:
         import psutil
@@ -108,7 +109,7 @@ def interrupt_agent_loop(session_id: Optional[str] = None):
             except (psutil.NoSuchProcess, psutil.AccessDenied):
                 pass
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     with _session_interrupt_lock:
         if session_id:
             if session_id in _session_interrupts:
@@ -154,7 +155,7 @@ async def run_react_agent_loop(
         from database import get_near_miss_semantic_cache
         _near_miss_ctx = get_near_miss_semantic_cache(prompt, min_score=0.60, max_score=0.85)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     if _near_miss_ctx:
         yield sse_event("thought", json.dumps({
@@ -181,7 +182,7 @@ async def run_react_agent_loop(
     try:
         resolved_auditor_model = resolve_local_model_name(resolved_auditor_model, client)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # 1. Hierarchical Task Planning (HTP) (Upgrade 10) — Skip for cloud models to achieve minimum TTFT
     if not is_worker and model_source not in ("cloud", "api") and detect_complex_prompt(prompt):
@@ -241,7 +242,7 @@ async def run_react_agent_loop(
         if detected_rule:
             get_reflection_engine().record_learned_lesson(detected_rule, category="correction", context=prompt)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     user_lang = detect_user_language(prompt)
     system_prompt = build_system_prompt(prompt, brain_model, ollama_host, tools_doc)
@@ -534,7 +535,7 @@ async def run_react_agent_loop(
                         outcome=final_text[:300]
                     )
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         add_to_task_log("ollama_api", 2, "success")
 
         try:

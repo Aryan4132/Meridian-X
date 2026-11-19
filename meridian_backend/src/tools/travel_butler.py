@@ -11,7 +11,7 @@ from typing import List, Dict, Any, Optional
 
 from src.core.atomic_storage import atomic_write_json, safe_load_json
 
-TRIPS_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "trips.json")
+TRIPS_FILE = os.path.join(os.environ.get("MERIDIAN_DATA_DIR") or os.path.join(os.path.dirname(os.path.dirname(__file__)), "data"), "trips.json")
 
 def _load_trips() -> List[Dict[str, Any]]:
     return safe_load_json(TRIPS_FILE, default=[])

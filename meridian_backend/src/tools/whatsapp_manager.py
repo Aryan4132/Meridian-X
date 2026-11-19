@@ -113,7 +113,7 @@ def login_whatsapp_session() -> str:
             message="Opening browser window... Scan the QR code with WhatsApp on your phone."
         )
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # 1. Try Playwright interactive Chromium window
     try:

@@ -1,3 +1,4 @@
+import logging
 import os
 import platform
 import subprocess
@@ -49,7 +50,7 @@ def nl_to_shell(natural_language: str) -> str:
                     "timestamp": time.time()
                 })
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                 
         return command
     except Exception as e:
@@ -253,14 +254,14 @@ def monitor_process(command: str, duration_seconds: float = 5.0) -> str:
                     if line:
                         stdout_lines.append(line)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             try:
                 if proc.stderr is not None:
                     err_line = proc.stderr.readline()
                     if err_line:
                         stderr_lines.append(err_line)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             
             if ret is not None:
                 break

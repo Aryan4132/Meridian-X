@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from src.core.scheduler import scheduler, execute_scheduled_goal
 from apscheduler.triggers.cron import CronTrigger
@@ -55,7 +56,7 @@ def schedule_once(goal: str, run_at: str) -> str:
             native_res = native_schedule_once(clean_name, goal, date_str, time_str)
             native_status = f" | OS Native: {native_res}"
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         return f"Successfully scheduled one-shot job. Job ID: {job.id} to run at {run_at}{native_status}"
     except Exception as e:

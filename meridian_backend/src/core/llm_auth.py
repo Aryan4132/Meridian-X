@@ -76,7 +76,7 @@ def get_api_key(provider: str) -> Optional[str]:
         if key:
             return key
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     env_name = f"{provider.upper()}_API_KEY"
     key = os.getenv(env_name)

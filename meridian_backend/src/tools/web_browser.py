@@ -1,3 +1,4 @@
+import logging
 import os
 import json
 import time
@@ -90,18 +91,18 @@ def _close_session() -> None:
         if _page:
             _page.close()
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     if not _session_attached:
         try:
             if _browser:
                 _browser.close()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     try:
         if _playwright:
             _playwright.stop()
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     _page = None
     _page_ctx = None
     _browser = None
@@ -144,12 +145,12 @@ def _launch_engine(pw, browser: str, headless: bool):
             try:
                 return pw.chromium.launch(headless=headless, slow_mo=slow_mo, channel="chrome")
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             # Fallback 2: System Edge channel
             try:
                 return pw.chromium.launch(headless=headless, slow_mo=slow_mo, channel="msedge")
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             # Fallback 3: Explicit Chrome binary
             try:
                 from src.tools.chrome_manager import find_chrome_executable
@@ -157,7 +158,7 @@ def _launch_engine(pw, browser: str, headless: bool):
                 if chrome_exe and os.path.exists(chrome_exe):
                     return pw.chromium.launch(headless=headless, slow_mo=slow_mo, executable_path=chrome_exe)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         raise e
 
 
@@ -345,7 +346,7 @@ def browser_open(url: str, visible: bool = True, profile: bool = False,
             try:
                 _close_session()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         return f"Failed to navigate browser: {e}"
 
 def browser_screenshot(output_path: str = "browser.png") -> str:
@@ -470,7 +471,7 @@ def _locate_element_by_vision(description: str) -> Optional[tuple]:
         try:
             os.remove(temp_path)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return None
 
 def browser_find_and_click(description: str) -> str:
@@ -486,7 +487,7 @@ def browser_find_and_click(description: str) -> str:
             _page.mouse.click(x, y)
             return f"Visually clicked coordinate ({x}, {y}) corresponding to '{description}'."
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # DOM Selector / Text Matching Fallback
     dom_strategies = [
@@ -524,7 +525,7 @@ def browser_type_in(description: str, text: str, delay: int = 50) -> str:
             _page.keyboard.type(text, delay=delay)
             return f"Visually selected field '{description}' at ({x}, {y}) and typed key buffer (delay={delay}ms)."
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # DOM Input Fill Fallback
     dom_strategies = [
@@ -770,7 +771,7 @@ def browser_click_element(index_or_selector: str) -> str:
                         _page.click(sel, timeout=3000)
                         return f"Clicked element [{target_idx}] ({match.get('text', '')}) via selector '{sel}'."
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             try:
                 x, y = match.get("x", 0), match.get("y", 0)
                 if x > 0 and y > 0:
@@ -804,7 +805,7 @@ def browser_type_element(index_or_selector: str, text: str, press_enter: bool = 
                             _page.keyboard.press("Enter")
                         return f"Typed into element [{target_idx}] ({match.get('text', '')}) via selector '{sel}'."
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             try:
                 x, y = match.get("x", 0), match.get("y", 0)
                 if x > 0 and y > 0:
@@ -822,7 +823,7 @@ def browser_type_element(index_or_selector: str, text: str, press_enter: bool = 
         try:
             _page.keyboard.press("Enter")
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return res
 
 

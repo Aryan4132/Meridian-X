@@ -69,7 +69,7 @@ def test_approval_gate_evaluator():
 
         requires_cmd, reason_cmd = check_approval_gate("nl_run", {"natural_language": "rm -rf /tmp"})
         assert requires_cmd is True
-        assert "dangerous command" in reason_cmd.lower()
+        assert "needs confirmation" in reason_cmd.lower()
 
         safe_req, _ = check_approval_gate("read_file", {"filepath": "readme.txt"})
         assert safe_req is False

@@ -7,14 +7,7 @@ import '../models/thought_step.dart';
 import '../providers/agent_chat_provider.dart';
 
 class ChatStreamView extends ConsumerStatefulWidget {
-  final VoidCallback? onToggleVision;
-  final bool isVisionActive;
-
-  const ChatStreamView({
-    super.key,
-    this.onToggleVision,
-    this.isVisionActive = false,
-  });
+  const ChatStreamView({super.key});
 
   @override
   ConsumerState<ChatStreamView> createState() => _ChatStreamViewState();
@@ -48,7 +41,9 @@ class _ChatStreamViewState extends ConsumerState<ChatStreamView> {
     final text = presetText ?? _promptController.text;
     if (text.trim().isNotEmpty) {
       final engine = ref.read(engineManagerProvider).buildEngine();
-      ref.read(agentChatProvider.notifier).sendPrompt(text.trim(), engine: engine);
+      ref
+          .read(agentChatProvider.notifier)
+          .sendPrompt(text.trim(), engine: engine);
       if (presetText == null) {
         _promptController.clear();
       }
@@ -80,7 +75,8 @@ class _ChatStreamViewState extends ConsumerState<ChatStreamView> {
             steps: thoughtSteps,
             isExpanded: _thoughtsExpanded,
             colors: colors,
-            onToggle: () => setState(() => _thoughtsExpanded = !_thoughtsExpanded),
+            onToggle: () =>
+                setState(() => _thoughtsExpanded = !_thoughtsExpanded),
           ),
 
         // Chat Message List
@@ -88,17 +84,21 @@ class _ChatStreamViewState extends ConsumerState<ChatStreamView> {
           child: messages.isEmpty
               ? _EmptyChatState(
                   colors: colors,
+                  statusLine:
+                      _statusLine(agentState, ref.watch(engineManagerProvider)),
                   onSelectPrompt: (p) => _submitPrompt(p),
                 )
               : ListView.builder(
                   controller: _scrollController,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   itemCount: messages.length,
                   itemBuilder: (context, index) {
                     final msg = messages[index];
                     final isUser = msg['sender'] == 'user';
                     final isSystem = msg['sender'] == 'system';
-                    final text = (msg['text'] ?? msg['content'] ?? '').toString();
+                    final text =
+                        (msg['text'] ?? msg['content'] ?? '').toString();
                     final time = msg['timestamp']?.toString();
 
                     return _MessageCard(
@@ -118,23 +118,14 @@ class _ChatStreamViewState extends ConsumerState<ChatStreamView> {
           decoration: BoxDecoration(
             color: colors.background,
             border: Border(
-              top: BorderSide(color: colors.borderSubtle.withValues(alpha: 0.5)),
+              top:
+                  BorderSide(color: colors.borderSubtle.withValues(alpha: 0.5)),
             ),
           ),
           child: SafeArea(
             top: false,
             child: Row(
               children: [
-                if (widget.onToggleVision != null)
-                  IconButton(
-                    onPressed: widget.onToggleVision,
-                    icon: Icon(
-                      widget.isVisionActive ? Icons.camera_alt : Icons.camera_alt_outlined,
-                      color: widget.isVisionActive ? colors.primaryAccent : colors.textSecondary,
-                      size: 20,
-                    ),
-                    tooltip: 'Camera Vision Scanner',
-                  ),
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
@@ -149,23 +140,28 @@ class _ChatStreamViewState extends ConsumerState<ChatStreamView> {
                           child: TextField(
                             controller: _promptController,
                             onSubmitted: (_) => _submitPrompt(),
-                            style: TextStyle(color: colors.textPrimary, fontSize: 14),
+                            style: TextStyle(
+                                color: colors.textPrimary, fontSize: 14),
                             decoration: InputDecoration(
                               hintText: 'Ask Meridian agent or invoke tool...',
                               hintStyle: TextStyle(
-                                color: colors.textSecondary.withValues(alpha: 0.7),
+                                color:
+                                    colors.textSecondary.withValues(alpha: 0.7),
                                 fontSize: 13,
                               ),
                               border: InputBorder.none,
                               isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                              contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 12),
                             ),
                           ),
                         ),
                         if (_promptController.text.isNotEmpty)
                           IconButton(
-                            icon: Icon(Icons.close, size: 16, color: colors.textSecondary),
-                            onPressed: () => setState(() => _promptController.clear()),
+                            icon: Icon(Icons.close,
+                                size: 16, color: colors.textSecondary),
+                            onPressed: () =>
+                                setState(() => _promptController.clear()),
                           ),
                         const SizedBox(width: 4),
                       ],
@@ -206,12 +202,35 @@ class _ChatStreamViewState extends ConsumerState<ChatStreamView> {
   }
 }
 
+/// One honest line about where the next prompt will go.
+String _statusLine(AgentState agent, EngineManagerState engines) {
+  final model = engines.activeModel;
+  switch (model.engineType) {
+    case ModelEngineType.desktopBridge:
+      return agent.isConnected
+          ? 'Connected to your desktop. Prompts run on the PC agent.'
+          : 'Not connected. Tap the QR icon to pair with your desktop, '
+              'or pick a Cloud model in the Models tab.';
+    case ModelEngineType.cloudApi:
+      final p = model.cloudProvider;
+      final hasKey = p != null && (engines.apiKeys[p]?.isNotEmpty ?? false);
+      return hasKey
+          ? 'Using ${model.name} (${engines.modelIdFor(p) ?? ''}) directly from this phone.'
+          : 'Add your ${model.name} API key in the Models tab to chat.';
+    case ModelEngineType.onDeviceLlama:
+      return 'On-device inference is not available in this build. '
+          'Pick a Cloud model or the Desktop Bridge.';
+  }
+}
+
 class _EmptyChatState extends StatelessWidget {
   final PaletteColors colors;
+  final String statusLine;
   final ValueChanged<String> onSelectPrompt;
 
   const _EmptyChatState({
     required this.colors,
+    required this.statusLine,
     required this.onSelectPrompt,
   });
 
@@ -236,9 +255,11 @@ class _EmptyChatState extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: colors.primaryAccent.withValues(alpha: 0.12),
-                border: Border.all(color: colors.primaryAccent.withValues(alpha: 0.3)),
+                border: Border.all(
+                    color: colors.primaryAccent.withValues(alpha: 0.3)),
               ),
-              child: Icon(Icons.bolt_rounded, size: 32, color: colors.primaryAccent),
+              child: Icon(Icons.bolt_rounded,
+                  size: 32, color: colors.primaryAccent),
             ),
             const SizedBox(height: 16),
             Text(
@@ -252,7 +273,7 @@ class _EmptyChatState extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'Connected to Tri-Engine Runtime.\nAsk questions, automate tasks, or switch to Voice Mode.',
+              statusLine,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: colors.textSecondary,
@@ -273,7 +294,8 @@ class _EmptyChatState extends StatelessWidget {
                   ),
                   backgroundColor: colors.surface,
                   side: BorderSide(color: colors.borderSubtle),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20)),
                   onPressed: () => onSelectPrompt(p),
                 );
               }).toList(),
@@ -341,7 +363,8 @@ class _MessageCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
-        mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment:
+            isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!isUser) ...[
@@ -351,9 +374,11 @@ class _MessageCard extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: colors.primaryAccent.withValues(alpha: 0.15),
-                border: Border.all(color: colors.primaryAccent.withValues(alpha: 0.3)),
+                border: Border.all(
+                    color: colors.primaryAccent.withValues(alpha: 0.3)),
               ),
-              child: Icon(Icons.auto_awesome, size: 14, color: colors.primaryAccent),
+              child: Icon(Icons.auto_awesome,
+                  size: 14, color: colors.primaryAccent),
             ),
             const SizedBox(width: 8),
           ],
@@ -385,7 +410,9 @@ class _MessageCard extends StatelessWidget {
                       Text(
                         isUser ? 'YOU' : 'MERIDIAN-X',
                         style: TextStyle(
-                          color: isUser ? colors.primaryAccent : colors.secondaryAccent,
+                          color: isUser
+                              ? colors.primaryAccent
+                              : colors.secondaryAccent,
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.8,
@@ -425,7 +452,8 @@ class _MessageCard extends StatelessWidget {
                 color: colors.surfaceLight,
                 border: Border.all(color: colors.borderSubtle),
               ),
-              child: Icon(Icons.person_outline, size: 16, color: colors.textPrimary),
+              child: Icon(Icons.person_outline,
+                  size: 16, color: colors.textPrimary),
             ),
           ],
         ],

@@ -79,7 +79,7 @@ def tts_synthesize(request: TTSRequest):
             try:
                 os.remove(temp_path)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             return Response(content=wav_bytes, media_type="audio/wav")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"TTS synthesis failed: {str(e)}")
@@ -131,7 +131,7 @@ def voice_record():
             from src.voice.wakeword import pause_wakeword
             pause_wakeword()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             
         from src.voice.stt import record_and_transcribe
         text = record_and_transcribe(duration_seconds=4.0)
@@ -140,7 +140,7 @@ def voice_record():
             from src.voice.wakeword import resume_wakeword
             resume_wakeword()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             
         return {"status": "success", "text": text}
     except Exception as e:
@@ -148,7 +148,7 @@ def voice_record():
             from src.voice.wakeword import resume_wakeword
             resume_wakeword()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Voice capture failed: {str(e)}")
 
 @router.post("/api/voice/interrupt")
@@ -160,7 +160,7 @@ def voice_interrupt():
             from src.voice.tts import stop_active_tts
             stop_active_tts()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         return {"status": "success", "message": "Inference and stream playback interrupted."}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

@@ -7,6 +7,7 @@ so existing imports keep working.
 Import discipline: session helpers (``_get_active_model``) are imported
 lazily inside functions to avoid a circular import with ``web_browser``.
 """
+import logging
 
 import re
 import time
@@ -186,7 +187,7 @@ def parse_youtube_content(url: str) -> Dict[str, Any]:
                 "url": url
             }
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return {"title": "YouTube Video", "url": url}
 
 

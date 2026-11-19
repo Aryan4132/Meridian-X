@@ -92,7 +92,7 @@ def detect_hardware_specs(force_refresh: bool = False) -> Dict[str, Any]:
                 # Unified memory available for Metal GPU shaders (~75% of RAM)
                 vram_gb = round(ram_gb * 0.75, 1)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # Fallback to AMD ROCm
     if not has_gpu and sys_os == "Linux":
@@ -104,7 +104,7 @@ def detect_hardware_specs(force_refresh: bool = False) -> Dict[str, Any]:
                 gpu_name = "AMD Radeon (ROCm)"
                 vram_gb = round(ram_gb * 0.5, 1)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     gpu_info: GpuInfo = {
         "has_gpu": has_gpu,

@@ -4,6 +4,7 @@ Split from ``src.core.p2p`` (Phase 2 god-file refactor). Pure move —
 zero behavior changes. ``p2p.py`` re-exports every symbol so existing
 imports keep working.
 """
+import logging
 
 import hmac
 import os
@@ -26,7 +27,7 @@ def get_manual_pairing_info() -> Dict[str, Any]:
         host_ip = s.getsockname()[0]
         s.close()
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     return {
         "version": "1.0",

@@ -3,6 +3,7 @@ loop_stream.py — SSE Event Stream & Token Budget Sub-module
 Formats Server-Sent Events (SSE), handles mid-stream cancellation signals,
 and tracks token budget heuristics for context window management.
 """
+import logging
 
 import json
 import asyncio
@@ -167,7 +168,7 @@ def generate_tools_doc(mode: Optional[str] = None, prompt: Optional[str] = None,
                 for t in find_relevant_tools(prompt, top_k=4):
                     selected_tools.add(t)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         # Ensure general primary tools are present if list is small
         essential_tools = ["shell", "read_file", "write_file", "search_web", "list_directory"]
@@ -197,7 +198,7 @@ def generate_tools_doc(mode: Optional[str] = None, prompt: Optional[str] = None,
             for t in match_skills_for_prompt(prompt or "", load_skill_packs()):
                 selected_tools.add(t)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         # 4. Semantic inverted index tool retrieval
         if prompt:
@@ -206,7 +207,7 @@ def generate_tools_doc(mode: Optional[str] = None, prompt: Optional[str] = None,
                 for t in find_relevant_tools(prompt, top_k=6):
                     selected_tools.add(t)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     lines = []
     for name in selected_tools:
@@ -315,7 +316,7 @@ def create_model_response_stream(
     except PermissionError:
         raise
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     if model_source == "local" or (api_provider or "").lower() == "ollama":
         from src.core.mode import is_small_model
@@ -329,7 +330,7 @@ def create_model_response_stream(
             if user_ctx and str(user_ctx).isdigit():
                 ctx_tokens = int(user_ctx)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         options = {
             "temperature": 0.2 if is_slm else 0.5,

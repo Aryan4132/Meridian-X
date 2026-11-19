@@ -19,11 +19,12 @@ async def mobile_websocket_endpoint(websocket: WebSocket, device_id: Optional[st
     from src.core.mobile_bridge import (
         mobile_manager, verify_mobile_ws_token, is_streaming_request,
     )
-    if not verify_mobile_ws_token(websocket.query_params.get("token")):
+    from src.core.auth import is_websocket_authorized
+    if not (is_websocket_authorized(websocket) or verify_mobile_ws_token(websocket.query_params.get("token"))):
         await websocket.accept()
         await websocket.send_text(json.dumps({
             "type": "command_error",
-            "error": "Authentication required. Please configure your pairing password."
+            "error": "Authentication required. Re-scan the pairing QR code in Meridian-X desktop settings."
         }))
         await websocket.close(code=4401)
         return
@@ -54,6 +55,10 @@ async def mobile_websocket_endpoint(websocket: WebSocket, device_id: Optional[st
 async def websocket_agent_status_stream(websocket: WebSocket):
     """WebSocket endpoint streaming real-time agent activity events."""
     from src.core.agent_status_stream import agent_status_stream_manager
+    from src.core.auth import is_websocket_authorized
+    if not is_websocket_authorized(websocket):
+        await websocket.close(code=4401)
+        return
     await agent_status_stream_manager.register_connection(websocket)
     try:
         while True:

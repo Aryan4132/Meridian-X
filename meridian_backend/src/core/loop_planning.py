@@ -1,6 +1,7 @@
 """
 loop_planning.py — Hierarchical Task Planning, complexity routing, MCTS candidate scoring, and memory distillation.
 """
+import logging
 
 import os
 import re
@@ -122,7 +123,7 @@ def route_model_by_complexity(prompt: str, brain_model: str, model_source: str =
                 print(f"[Model Router] Simple task detected. Routing to fast model: '{sqlite_model}'")
                 return str(sqlite_model)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         fallback_fast = os.environ.get("MERIDIAN_FAST_MODEL") or get_auditor_model()
         print(f"[Model Router] Simple task detected. Routing to fast fallback model: '{fallback_fast}'")
         return fallback_fast
@@ -371,7 +372,7 @@ def enrich_system_prompt(
                     facts_text = "\n".join(f"- [{n['type']}] {n['entity_id']}: {n['state']}" for _, _, n in top_facts)
                     system_prompt += f"\n\n[TEMPORAL MEMORY — Recent Project Context]\n{facts_text}"
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     if near_miss_ctx:
         system_prompt += f"\n\n[SEMANTIC MEMORY — Related Prior Response]\n{near_miss_ctx}"
@@ -383,7 +384,7 @@ def enrich_system_prompt(
         if _graph_ctx:
             system_prompt += f"\n\n{_graph_ctx}"
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     try:
         from src.core.reflection_engine import get_reflection_engine
@@ -398,7 +399,7 @@ def enrich_system_prompt(
             _exps_txt = "\n".join(f"- Goal: \"{e['goal']}\" -> Tools: {e['tools']} -> Outcome: {e['outcome']}" for e in _exps)
             system_prompt += f"\n\n[PROVEN PAST TRAJECTORIES (FEW-SHOT)]\n{_exps_txt}"
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # Inject Chrome Extension & Personal Account capabilities context
     try:
@@ -420,7 +421,7 @@ def enrich_system_prompt(
                 "or `chrome_open_tab(url)`. They automatically route to the user's default Chrome profile and open the draft without login prompts."
             )
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     return system_prompt
 

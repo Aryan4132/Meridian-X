@@ -1,3 +1,4 @@
+import logging
 import socket
 import subprocess
 import re
@@ -63,7 +64,7 @@ def run_port_scan() -> List[Dict[str, Any]]:
                         "severity": "medium" if is_public else "info"
                     })
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             
     return open_ports
 
@@ -110,7 +111,7 @@ def run_credential_leak_check() -> List[Dict[str, Any]]:
                                     "match": masked
                                 })
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                 
     return leaks
 

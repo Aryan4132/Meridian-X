@@ -3,6 +3,7 @@ Universal Search Hub (KNOW-03)
 Unified search engine aggregating RAG docs, AST code graph symbols, chat history,
 screenshots, and local files into a single cross-domain query output.
 """
+import logging
 
 import os
 import re
@@ -40,7 +41,7 @@ def universal_search(query: str, domain_filter: str = "all") -> str:
                                         if len(matched_symbols) >= 3:
                                             break
                         except Exception:
-                            pass
+                            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                     if len(matched_symbols) >= 3:
                         break
                 if len(matched_symbols) >= 3:
@@ -61,7 +62,7 @@ def universal_search(query: str, domain_filter: str = "all") -> str:
                 snippet = doc.get("text", "").replace("\n", " ").strip()[:100]
                 results.append(f"📄 [RAG Vault] {src}: {snippet}...")
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # 3. Real Chat History & Memory match from SQLite conversations
     if domain_filter in ["all", "memory"]:
@@ -79,7 +80,7 @@ def universal_search(query: str, domain_filter: str = "all") -> str:
                 results.append(f"🧠 [Memory Hub] [{r['role']}]: {content_preview}...")
             conn.close()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # 4. Real Local Filesystem match
     if domain_filter in ["all", "files"]:
@@ -97,7 +98,7 @@ def universal_search(query: str, domain_filter: str = "all") -> str:
                 if len(matched_files) >= 4:
                     break
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         for mf in matched_files:
             results.append(f"📁 [Filesystem] {mf}")

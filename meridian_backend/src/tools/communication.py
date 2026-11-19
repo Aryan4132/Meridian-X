@@ -146,7 +146,7 @@ def send_native_toast_notification(title: str, message: str) -> str:
                 {"title": title, "error": str(e)}, "FAILED",
             )
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         fallback = send_notification(title, message)
         return f"{fallback} (native toast failed: {e})"
 

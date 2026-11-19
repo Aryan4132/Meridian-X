@@ -51,7 +51,7 @@ def get_active_window_metadata() -> Dict[str, Any]:
                         res["process"] = proc.name()
                         res["path"] = proc.exe()
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                 return res
         except Exception as exc:
             logger.debug("[ScreenSense] Windows active window capture error: %s", exc)

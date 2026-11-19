@@ -276,7 +276,7 @@ async def handle_turn_finish(
                             action=sug.get("action", None)
                         )
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         return
 
     yield ("thought", json.dumps({
@@ -337,6 +337,6 @@ async def handle_turn_finish(
                         action=sug.get("action", None)
                     )
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
 

@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import time
@@ -102,7 +103,7 @@ def clear_conversations():
                 try:
                     os.remove(vectors.CONV_INDEX_PATH)
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             vectors.conv_index.write(vectors.CONV_INDEX_PATH)
         print("[Conversations Log] Safely cleared all conversations and reset index.")
     except Exception as e:

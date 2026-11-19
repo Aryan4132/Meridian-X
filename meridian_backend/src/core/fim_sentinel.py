@@ -115,7 +115,7 @@ def check_canaries() -> Dict[str, Any]:
                 mascot_state="alert"
             )
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     return {
         "tripwire_triggered": tripwire_triggered,

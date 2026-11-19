@@ -4,6 +4,7 @@ Split from ``src.tools.system`` (Phase 2 god-file refactor). Pure move -
 zero behavior changes. ``system.py`` re-exports every symbol so existing
 imports keep working.
 """
+import logging
 
 import os
 import subprocess
@@ -121,14 +122,14 @@ def list_windows() -> str:
                 if titles:
                     return "\n".join(titles)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         try:
             script = 'tell application "System Events" to get name of every process whose visible is true'
             res = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
             if res.returncode == 0 and res.stdout:
                 return "\n".join([x.strip() for x in res.stdout.split(",") if x.strip()])
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     elif sys.platform.startswith('linux'):
         if _ewmh_instance:
             try:
@@ -141,7 +142,7 @@ def list_windows() -> str:
                 if titles:
                     return "\n".join(titles)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         try:
             res = subprocess.run(["wmctrl", "-l"], capture_output=True, text=True)
             if res.returncode == 0 and res.stdout:
@@ -149,7 +150,7 @@ def list_windows() -> str:
                 titles = [" ".join(line.split()[3:]) for line in lines if len(line.split()) >= 4]
                 return "\n".join([t for t in titles if t])
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return "No open windows detected or window manager CLI missing."
 
 def _find_window(title: str) -> CrossPlatformWindow:
@@ -172,7 +173,7 @@ def _find_window(title: str) -> CrossPlatformWindow:
                         if title.lower() in w_title.lower():
                             return CrossPlatformWindow(w_title, win_id=w_id)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         return CrossPlatformWindow(title)
     raise ValueError(f"No window found matching title: '{title}'")
 
@@ -188,7 +189,7 @@ def apply_workspace_preset(preset_name: str) -> str:
         try:
             subprocess.Popen(["code", "."])
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         return "Activated 'Dev Mode' preset: Launched Code editor, configured dev window layout."
     elif preset in ("research", "study"):
         return "Activated 'Research Mode' preset: Configured dual browser/reader focus environment."
@@ -267,14 +268,14 @@ def get_active_window() -> str:
                     if window.get(Quartz.kCGWindowLayer, 0) == 0 and window.get(Quartz.kCGWindowName):
                         return f"Active Window: '{window.get(Quartz.kCGWindowName)}'"
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         try:
             script = 'tell application "System Events" to get name of first process whose frontmost is true'
             res = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
             if res.returncode == 0 and res.stdout:
                 return f"Active Window: '{res.stdout.strip()}'"
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     elif sys.platform.startswith('linux'):
         if _ewmh_instance:
             try:
@@ -285,13 +286,13 @@ def get_active_window() -> str:
                         title_str = name.decode('utf-8') if isinstance(name, bytes) else str(name)
                         return f"Active Window: '{title_str}'"
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         try:
             res = subprocess.run(["xdotool", "getactivewindow", "getwindowname"], capture_output=True, text=True)
             if res.returncode == 0 and res.stdout:
                 return f"Active Window: '{res.stdout.strip()}'"
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return "Active window query unavailable or tool missing."
 
 def wait_for_window(title: str, timeout: int = 5) -> str:
@@ -350,7 +351,7 @@ def close_app(name: str) -> str:
                 proc.kill()
                 killed += 1
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return f"Killed {killed} processes matching name: '{name}'"
 
 # ----------------- SYSTEM METRICS & HARDWARE -----------------

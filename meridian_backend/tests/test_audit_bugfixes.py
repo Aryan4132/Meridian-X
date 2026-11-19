@@ -18,7 +18,7 @@ def test_approval_gate_shell_and_aliases():
     # shell alias
     req, msg = check_approval_gate("shell", command="rm -rf /important")
     assert req is True
-    assert "Potentially dangerous command detected" in msg
+    assert "needs confirmation" in msg
 
     # cmd parameter variant
     req, msg = check_approval_gate("shell", cmd="del /f C:\\Windows")

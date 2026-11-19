@@ -1,3 +1,5 @@
+from urllib.parse import quote
+import logging
 import os
 import json
 import signal
@@ -18,7 +20,7 @@ from database import get_ollama_client_host
 
 router = APIRouter(tags=["system"])
 
-CURRENT_VERSION = "0.1.7"
+CURRENT_VERSION = "0.1.8"
 _auto_download_in_progress = False
 _auto_download_ready = False
 
@@ -132,7 +134,7 @@ def post_system_shutdown(request: Request):
         from src.core.audit_logger import log_sensitive_action
         log_sensitive_action("SHUTDOWN", "post_system_shutdown", {"ip": request.client.host if request.client else "unknown"}, "SUCCESS")
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     os.kill(os.getpid(), signal.SIGTERM)
     return {"status": "success", "message": "Graceful shutdown initiated."}
 
@@ -304,6 +306,12 @@ def toggle_power_save(request: PowerSaveRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@router.get("/api/system/startup-status")
+def get_startup_health():
+    """Background services that failed to start in this process, with errors."""
+    from src.core.lifespan import STARTUP_FAILURES
+    return {"healthy": not STARTUP_FAILURES, "failures": dict(STARTUP_FAILURES)}
+
 @router.get("/api/system/startup")
 def get_startup_status():
     try:
@@ -436,6 +444,13 @@ def get_cache_stats():
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+def is_lan_bind_enabled() -> bool:
+    """True when the backend listens on an address phones on the LAN can reach.
+    Mirrors the default in api.py (loopback unless MERIDIAN_BIND_HOST is set)."""
+    host = os.environ.get("MERIDIAN_BIND_HOST", os.environ.get("HOST", "127.0.0.1")).strip()
+    return host not in ("127.0.0.1", "localhost", "::1", "")
+
+
 class PairingInfoResponse(BaseModel):
     lan_ip: str
     port: int
@@ -447,6 +462,7 @@ class PairingInfoResponse(BaseModel):
     tailscale_ip: Optional[str] = None
     all_endpoints: List[Dict[str, Any]] = []
     ascii_qr: Optional[str] = None
+    lan_enabled: bool = False
 
 @router.get("/api/system/pairing-info", response_model=PairingInfoResponse)
 @router.get("/api/mobile/pairing-info", response_model=PairingInfoResponse)
@@ -461,10 +477,11 @@ def get_mobile_pairing_info():
         ts_ips = net.get("tailscale_ips", [])
         ts_ip = ts_ips[0] if ts_ips else None
         
-        auth_token = os.getenv("MERIDIAN_PAIRING_PASSWORD") or os.getenv("MERIDIAN_CUSTOM_PASSWORD") or "meridian_local_pair"
+        from src.core.auth import get_mobile_pairing_token
+        auth_token = get_mobile_pairing_token()
         ws_url = f"ws://{lan_ip}:{port}/ws"
         http_url = f"http://{lan_ip}:{port}"
-        pairing_uri = f"meridian://pair?url={ws_url}&token={auth_token}"
+        pairing_uri = f"meridian://pair?url={quote(ws_url, safe='')}&token={quote(auth_token, safe='')}"
         
         qr_dict = {
             "url": ws_url,
@@ -487,7 +504,7 @@ def get_mobile_pairing_info():
             qr.print_ascii(out=f, invert=True)
             ascii_qr = f.getvalue()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         return {
             "lan_ip": lan_ip,
@@ -500,6 +517,7 @@ def get_mobile_pairing_info():
             "tailscale_ip": ts_ip,
             "all_endpoints": net.get("endpoints", []),
             "ascii_qr": ascii_qr,
+            "lan_enabled": is_lan_bind_enabled(),
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -516,9 +534,10 @@ def get_pairing_qr_svg():
     port = net.get("default_port", 4132)
     local_ips = net.get("local_ips", [])
     lan_ip = local_ips[0] if local_ips else "127.0.0.1"
-    auth_token = os.getenv("MERIDIAN_PAIRING_PASSWORD") or os.getenv("MERIDIAN_CUSTOM_PASSWORD") or "meridian_local_pair"
+    from src.core.auth import get_mobile_pairing_token
+    auth_token = get_mobile_pairing_token()
     ws_url = f"ws://{lan_ip}:{port}/ws"
-    pairing_uri = f"meridian://pair?url={ws_url}&token={auth_token}"
+    pairing_uri = f"meridian://pair?url={quote(ws_url, safe='')}&token={quote(auth_token, safe='')}"
 
     try:
         import qrcode

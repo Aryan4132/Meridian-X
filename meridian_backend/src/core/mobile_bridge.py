@@ -26,7 +26,7 @@ def collect_telemetry() -> Dict[str, Any]:
         cpu_pct = float(psutil.cpu_percent(interval=0))
         mem_mb = float(psutil.virtual_memory().used / (1024 * 1024))
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return {
         "cpu_percent": round(cpu_pct, 1),
         "memory_mb": round(mem_mb, 1),
@@ -35,25 +35,12 @@ def collect_telemetry() -> Dict[str, Any]:
     }
 
 
-def is_ws_auth_required() -> bool:
-    """True when the server has an explicit mobile pairing password or strict auth configured."""
-    if os.getenv("DISABLE_AUTH") == "true":
-        return False
-    if os.getenv("MERIDIAN_REQUIRE_MOBILE_AUTH", "false").lower() in ("true", "1"):
-        return True
-    return bool(
-        os.getenv("MERIDIAN_PAIRING_PASSWORD")
-        or os.getenv("MERIDIAN_CUSTOM_PASSWORD")
-    )
-
-
 def verify_mobile_ws_token(token: Optional[str]) -> bool:
-    """Validates a mobile WebSocket ?token= against API key (raw or SHA-256),
-    custom pairing passwords, or the P2P pairing secret. Open LAN access is
-    allowed when no explicit pairing password is configured."""
-    if not is_ws_auth_required():
-        if not token:
-            return True
+    """Validates a mobile WebSocket ?token= against the API key (raw or SHA-256),
+    custom pairing passwords, or the P2P pairing secret. A token is always
+    required; there is no open-LAN mode."""
+    if os.getenv("DISABLE_AUTH") == "true":
+        return True
     if not token:
         return False
     try:
@@ -61,15 +48,13 @@ def verify_mobile_ws_token(token: Optional[str]) -> bool:
         if verify_provided_token(token):
             return True
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     try:
         from src.core.p2p import verify_mobile_pairing_secret
         if verify_mobile_pairing_secret(token):
             return True
     except Exception:
-        pass
-    if not is_ws_auth_required():
-        return True
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return False
 
 
@@ -99,7 +84,7 @@ def get_network_addresses(port: Optional[int] = None) -> Dict[str, Any]:
             else:
                 addresses["local_ips"].append(host_ip)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # Interface scan via socket probe
     try:
@@ -115,7 +100,7 @@ def get_network_addresses(port: Optional[int] = None) -> Dict[str, Any]:
             else:
                 addresses["local_ips"].append(lan_ip)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # Try resolving via psutil if available
     try:
@@ -133,7 +118,7 @@ def get_network_addresses(port: Optional[int] = None) -> Dict[str, Any]:
                         if ip not in addresses["local_ips"]:
                             addresses["local_ips"].append(ip)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # Check for Tailscale CLI / FQDN environment if present
     ts_fqdn = os.getenv("TAILSCALE_FQDN")
@@ -207,7 +192,9 @@ class MobileConnectionManager:
         if websocket in self.active_connections:
             self.active_connections.remove(websocket)
         connected_clients.discard(websocket)
-        
+        for conf_id in [c for c, ws in _forwarded_confirmations.items() if ws is websocket]:
+            _forwarded_confirmations.pop(conf_id, None)
+
         # Clean up device registry
         to_delete = [dev_id for dev_id, info in self.device_registry.items() if info["websocket"] == websocket]
         for dev_id in to_delete:
@@ -254,6 +241,9 @@ class MobileConnectionManager:
             
         msg_type = data.get("type", "ping")
 
+        if msg_type == "confirmation_response":
+            return await self._handle_confirmation_response(websocket, data)
+
         if msg_type == "ping":
             return {"type": "pong", "timestamp": time.time(), "telemetry": collect_telemetry()}
             
@@ -277,6 +267,24 @@ class MobileConnectionManager:
         return {
             "type": "ack",
             "received": data
+        }
+
+    async def _handle_confirmation_response(self, websocket: WebSocket, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Apply the phone's answer to a safety-gate approval it was sent.
+
+        Only confirmations forwarded to this same socket can be answered, so a
+        phone cannot approve actions requested by another client."""
+        conf_id = str(data.get("id", ""))
+        approved = data.get("approved") is True
+        if _forwarded_confirmations.get(conf_id) is not websocket:
+            return {"type": "confirmation_closed", "id": conf_id, "status": "unknown_or_expired"}
+        _forwarded_confirmations.pop(conf_id, None)
+        from src.core.confirmations import approve_confirmation
+        applied = await approve_confirmation(conf_id, approved)
+        return {
+            "type": "confirmation_closed",
+            "id": conf_id,
+            "status": ("approved" if approved else "rejected") if applied else "expired",
         }
 
     async def stream_user_prompt(self, websocket: WebSocket, prompt: str) -> None:
@@ -332,6 +340,29 @@ class MobileConnectionManager:
                 prompt, brain_model, ollama_host,
                 model_source=model_source, api_provider=provider,
             ):
+                event_name = ""
+                for line in event_str.splitlines():
+                    if line.startswith("event: "):
+                        event_name = line[7:].strip()
+                if event_name == "confirmation":
+                    # Safety gate wants a human "yes": ask the phone.
+                    data_text = "\n".join(l[6:] for l in event_str.splitlines() if l.startswith("data: "))
+                    try:
+                        conf = json.loads(data_text)
+                    except Exception:
+                        conf = None
+                    if isinstance(conf, dict) and conf.get("id"):
+                        _forwarded_confirmations[str(conf["id"])] = websocket
+                        if not await send({
+                            "type": "confirmation_request",
+                            "id": conf["id"],
+                            "tool": conf.get("tool"),
+                            "args": conf.get("args"),
+                            "tier": conf.get("tier"),
+                            "reason": conf.get("reason"),
+                        }):
+                            return
+                    continue
                 for line in event_str.splitlines():
                     if not line.startswith("data: "):
                         continue
@@ -371,6 +402,9 @@ def is_streaming_request(data: Dict[str, Any]) -> bool:
     (handled via MobileConnectionManager.stream_user_prompt)."""
     return isinstance(data, dict) and data.get("type") == "user_prompt" and bool(str(data.get("content", "")).strip())
 
+
+# Confirmation id -> the mobile socket it was forwarded to.
+_forwarded_confirmations: Dict[str, Any] = {}
 
 # Singleton mobile connection manager
 mobile_manager = MobileConnectionManager()

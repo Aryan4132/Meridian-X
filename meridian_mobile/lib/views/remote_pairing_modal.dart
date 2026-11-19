@@ -6,6 +6,9 @@ import '../core/secure_storage.dart';
 import '../core/theme.dart';
 import '../core/websocket_client.dart';
 import '../core/lan_discovery.dart';
+import '../core/app_permissions.dart';
+import '../core/pairing_uri.dart';
+import 'qr_scan_screen.dart';
 import '../providers/agent_chat_provider.dart';
 
 class RemotePairingModal extends ConsumerStatefulWidget {
@@ -64,6 +67,25 @@ class _RemotePairingModalState extends ConsumerState<RemotePairingModal> {
     }
   }
 
+
+  Future<void> _handleScanQr() async {
+    final granted = await AppPermissions.requestCamera();
+    if (!mounted) return;
+    if (!granted) {
+      setState(() => _errorText = 'Camera permission denied. Type the address and token from the desktop instead.');
+      return;
+    }
+    final info = await Navigator.of(context).push<PairingInfo>(
+      MaterialPageRoute(builder: (_) => const QrScanScreen()),
+    );
+    if (info == null || !mounted) return;
+    setState(() {
+      _hostController.text = info.wsUrl;
+      _tokenController.text = info.token;
+      _errorText = null;
+    });
+    await _handleConnect();
+  }
 
   Future<void> _loadSavedConfig() async {
     final savedUrl = await MeridianSecureStorage.getServerUrl();
@@ -134,7 +156,7 @@ class _RemotePairingModalState extends ConsumerState<RemotePairingModal> {
       await MeridianSecureStorage.savePairingConfig(serverUrl: successfulUrl, token: encryptedKey);
       if (mounted) Navigator.of(context).pop();
     } else {
-      setState(() => _errorText = 'No handshake from desktop engine (tried ${targetUrls.join(", ")}). Check WiFi network, desktop firewall, and password.');
+      setState(() => _errorText = 'No handshake from desktop engine (tried ${targetUrls.join(", ")}). Check that both devices are on the same Wi-Fi, the desktop has MERIDIAN_BIND_HOST=0.0.0.0 set, its firewall allows port 4132, and the token is current (re-scan the QR).');
     }
   }
 
@@ -182,6 +204,22 @@ class _RemotePairingModalState extends ConsumerState<RemotePairingModal> {
                   icon: const Icon(Icons.close, color: MeridianTheme.textSecondary),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                key: const Key('scan_qr_button'),
+                onPressed: _isConnecting ? null : _handleScanQr,
+                icon: const Icon(Icons.qr_code_scanner, size: 18),
+                label: const Text('SCAN QR FROM DESKTOP', style: TextStyle(fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: MeridianTheme.cyanAccent,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             const Text(
@@ -273,7 +311,7 @@ class _RemotePairingModalState extends ConsumerState<RemotePairingModal> {
             ),
             const SizedBox(height: 14),
             const Text(
-              'Connection Password / API Key (SHA-256 Encrypted)',
+              'Pairing token (filled in by the QR code)',
               style: TextStyle(color: MeridianTheme.textSecondary, fontSize: 12),
             ),
             const SizedBox(height: 6),
@@ -283,7 +321,7 @@ class _RemotePairingModalState extends ConsumerState<RemotePairingModal> {
               decoration: InputDecoration(
                 filled: true,
                 fillColor: MeridianTheme.surfaceLight,
-                hintText: 'Enter Custom Password (or leave empty if none)',
+                hintText: 'Token or pairing password from the desktop',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
                 prefixIcon: const Icon(Icons.key, size: 18, color: MeridianTheme.purpleAccent),
               ),

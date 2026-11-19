@@ -2,6 +2,7 @@
 loop_dispatcher.py — Tool Execution Dispatcher Sub-module
 Manages per-tool retry budgets, batch call tagging, and execution dispatches.
 """
+import logging
 
 import os
 import re
@@ -305,7 +306,7 @@ async def process_tool_turn(
                     )
                     continue
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         if tier == 0:
             concurrent_calls.append((tool_name, args, tier))
@@ -335,7 +336,7 @@ async def process_tool_turn(
                     from src.core.error_diagnostics import format_explainable_error_markdown
                     raw_res = format_explainable_error_markdown(raw_res, tool_name=name)
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             res = truncate_tool_observation(raw_res)
             status = "success" if br["status"] == "SUCCESS" else "failed"
             observations.append(f"<observation:{name}>{res}</observation:{name}>")
@@ -368,7 +369,7 @@ async def process_tool_turn(
             yield _format_sse("thought", json.dumps({"type": "planning", "text": "Task interrupted by user.", "status": "completed"}))
             return
         tool_run_id = f"run-{tool_name}-{time.time()}"
-        requires_approval, approval_reason = check_approval_gate(tool_name, args)
+        requires_approval, approval_reason = check_approval_gate(tool_name, args, tier=tier)
         if requires_approval:
             conf_id = f"conf-{uuid.uuid4()}"
             conf_event = asyncio.Event()

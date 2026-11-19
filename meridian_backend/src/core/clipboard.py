@@ -1,3 +1,4 @@
+import logging
 import time
 import threading
 from typing import Optional
@@ -34,7 +35,7 @@ class ClipboardWatcher(threading.Thread):
         try:
             self.last_text = pyperclip.paste()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         while self.running:
             try:
@@ -48,7 +49,7 @@ class ClipboardWatcher(threading.Thread):
                         from src.core.proactive import on_clipboard_proactive
                         on_clipboard_proactive(current_text)
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             except Exception:
                 # Ignore failures if clipboard is temporarily locked or if xclip/xsel missing on Linux
                 pass

@@ -15,6 +15,15 @@ class TelemetryData {
     this.serverVersion = '1.0.0',
   });
 
+  TelemetryData withPing(int ms) => TelemetryData(
+        cpuPercent: cpuPercent,
+        memoryMb: memoryMb,
+        pingMs: ms,
+        antiHallucinationActive: antiHallucinationActive,
+        activeModel: activeModel,
+        serverVersion: serverVersion,
+      );
+
   factory TelemetryData.fromJson(Map<String, dynamic> json) {
     double asDouble(dynamic v, double fallback) {
       if (v is num) return v.toDouble();
@@ -30,9 +39,9 @@ class TelemetryData {
 
     final ahRaw = json['anti_hallucination'];
     return TelemetryData(
-      cpuPercent: asDouble(json['cpu_percent'] ?? json['cpuPercent'], 12.5),
-      memoryMb: asDouble(json['memory_mb'] ?? json['memoryMb'], 256.0),
-      pingMs: asInt(json['ping_ms'] ?? json['pingMs'], 24),
+      cpuPercent: asDouble(json['cpu_percent'] ?? json['cpuPercent'], 0.0),
+      memoryMb: asDouble(json['memory_mb'] ?? json['memoryMb'], 0.0),
+      pingMs: asInt(json['ping_ms'] ?? json['pingMs'], 0),
       antiHallucinationActive: ahRaw is bool ? ahRaw : true,
       activeModel: json['model']?.toString() ?? 'Meridian-X Core v1.0',
       serverVersion: json['version']?.toString() ?? '1.0.0',

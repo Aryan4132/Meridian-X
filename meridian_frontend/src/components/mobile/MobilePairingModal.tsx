@@ -11,6 +11,7 @@ interface PairingInfo {
   auth_token: string;
   pairing_uri: string;
   tailscale_ip?: string;
+  lan_enabled?: boolean;
   all_endpoints: Array<{ type: string; ip: string; ws_url: string; http_url: string }>;
 }
 
@@ -152,6 +153,23 @@ export default function MobilePairingModal({ isOpen, onClose }: MobilePairingMod
                 }}
               >
                 {error}
+              </div>
+            ) : null}
+
+            {pairingInfo && pairingInfo.lan_enabled === false ? (
+              <div
+                style={{
+                  padding: 14,
+                  borderRadius: 10,
+                  background: 'rgba(255, 180, 0, 0.1)',
+                  border: '1px solid rgba(255, 180, 0, 0.35)',
+                  color: '#ffb400',
+                  fontSize: 12,
+                  lineHeight: 1.5,
+                }}
+              >
+                The backend only accepts connections from this computer, so your phone can't reach it yet.
+                Add <code>MERIDIAN_BIND_HOST=0.0.0.0</code> to <code>.env</code> and restart Meridian-X, then scan the code.
               </div>
             ) : null}
 

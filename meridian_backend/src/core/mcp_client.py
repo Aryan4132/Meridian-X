@@ -65,7 +65,7 @@ class McpClient:
         self.process.terminate()
         await self.process.wait()
       except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     logger.info(f"MCP server '{self.name}' stopped.")
 
   async def _read_loop(self):
@@ -191,7 +191,7 @@ class McpManager:
         with open(self.config_path, "w") as f:
           json.dump(default_config, f, indent=2)
       except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
       return
 
     try:

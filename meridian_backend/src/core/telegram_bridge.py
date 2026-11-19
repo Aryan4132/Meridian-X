@@ -1,3 +1,4 @@
+import logging
 import os
 import time
 import threading
@@ -74,7 +75,7 @@ def _send_telegram_message(client: httpx.Client, token: str, chat_id: int, text:
                     json={"chat_id": chat_id, "text": chunk + suffix},
                 )
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
 
 # ---------------------------------------------------------------------------
@@ -216,7 +217,7 @@ def _poll_loop():
                                     json={"chat_id": chat_id, "text": "⚠️ Access Denied: Your Telegram account is not on the Meridian-X allowlist."}
                                 )
                             except Exception:
-                                pass
+                                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                             continue
 
                     # Security Check
@@ -228,7 +229,7 @@ def _poll_loop():
                                 json={"chat_id": chat_id, "text": "⚠️ Access Denied: You are not authorized to control this Meridian-X instance."}
                             )
                         except Exception:
-                            pass
+                            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                         continue
                 except Exception as e:
                     print(f"[Telegram Bridge] Skipping malformed update: {e}")
@@ -243,7 +244,7 @@ def _poll_loop():
                             json={"chat_id": chat_id, "text": "⏳ Rate limit reached. Please wait a moment before sending more messages."}
                         )
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                     continue
                 
                 # Check for voice message
@@ -286,7 +287,7 @@ def _poll_loop():
                             try:
                                 os.remove(temp_ogg)
                             except Exception:
-                                pass
+                                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                 elif text_content:
                     # Handle bot slash commands before routing to agent
                     if text_content.strip().startswith("/"):
@@ -376,7 +377,7 @@ def _poll_loop():
                                 try:
                                     os.remove(temp_wav)
                                 except Exception:
-                                    pass
+                                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                         except Exception as tse:
                             print(f"[Telegram Bridge] TTS feedback failed: {tse}")
                             
@@ -387,7 +388,7 @@ def _poll_loop():
                         try:
                             client.close()
                         except Exception:
-                            pass
+                            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                         client = httpx.Client(timeout=15.0)
                     try:
                         client.post(
@@ -395,14 +396,14 @@ def _poll_loop():
                             json={"chat_id": chat_id, "text": f"❌ Error executing command: {ae}"}
                         )
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                         
         except httpx.TransportError as te:
             print(f"[Telegram Bridge] Transport error: {te}. Recreating client...")
             try:
                 client.close()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             client = httpx.Client(timeout=15.0)
             time.sleep(5.0)
         except Exception as e:

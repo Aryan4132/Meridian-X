@@ -1,3 +1,4 @@
+import logging
 import os
 import shutil
 import glob
@@ -90,7 +91,7 @@ def write_file(path: str, content: str) -> str:
             if scan_res.get("is_threat"):
                 return f"WARNING: File {path} was flagged as malicious and moved to quarantine: {scan_res.get('threat_reasons')}"
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         log_sensitive_action(
             category="FILE_WRITE",
@@ -142,7 +143,7 @@ def search_files(query: str, directory: Optional[str] = None) -> str:
                         if query in f.read():
                             matches.append(f"{full_path} (matched content)")
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         if len(matches) >= 50:
             break
             

@@ -7,6 +7,7 @@ Provides bidirectional Discord communication:
 - Slash commands: /help, /status, /cancel
 - Voice attachment support: download → STT → agent → TTS reply
 """
+import logging
 
 import os
 import asyncio
@@ -82,7 +83,7 @@ async def _process_voice_attachment(message) -> Optional[str]:
         try:
             os.remove(temp_path)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
 
 async def _send_tts_reply(message, reply_text: str) -> None:
@@ -107,7 +108,7 @@ async def _send_tts_reply(message, reply_text: str) -> None:
             try:
                 os.remove(temp_wav)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     except Exception as e:
         print(f"[Discord Bridge] TTS reply failed: {e}")
 
@@ -121,7 +122,7 @@ async def _run_agent_for_message(message, prompt_text: str, is_voice: bool = Fal
     try:
         await message.reply("🤔 Processing command...")
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     async with message.channel.typing():
         try:
@@ -168,7 +169,7 @@ async def _run_agent_for_message(message, prompt_text: str, is_voice: bool = Fal
             try:
                 await message.reply(f"❌ Error processing command: {str(e)}")
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
 
 # ---------------------------------------------------------------------------
@@ -375,7 +376,7 @@ def stop_discord_bridge():
         try:
             _loop.call_soon_threadsafe(_loop.stop)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     print("[Discord Bridge] Stopped.")
 
 
@@ -433,7 +434,7 @@ def _run_bot(token):
             try:
                 await message.reply("⚠️ Access Denied: Your Discord account is not on the Meridian-X allowlist.")
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             return
 
         # Clean mention string out of prompt
@@ -463,7 +464,7 @@ def _run_bot(token):
             try:
                 await message.reply("⏳ Rate limit reached. Please wait a moment before sending more commands.")
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             return
 
         # Run agent

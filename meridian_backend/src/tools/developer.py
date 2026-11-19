@@ -1,3 +1,4 @@
+import logging
 import os
 import tempfile
 import subprocess
@@ -86,7 +87,7 @@ def run_python(code: str, timeout: float = 10.0) -> str:
                         status="BLOCKED"
                     )
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                 return (
                     "Error: Code execution blocked. Docker container sandbox is unavailable and "
                     "host code execution is disabled (MERIDIAN_ALLOW_HOST_CODE_EXEC=false)."
@@ -122,7 +123,7 @@ def run_python(code: str, timeout: float = 10.0) -> str:
         try:
             os.remove(temp_path)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
 def open_editor(file: str) -> str:
     # Attempt to open the file in VS Code (assumes `code` is in system PATH)
@@ -206,7 +207,7 @@ def search_codebase(query: str, path: str) -> str:
                                     if len(matches) >= 30:
                                         break
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             if len(matches) >= 30:
                 break
         return "\n".join(matches) if matches else "No matching codebase instances found."

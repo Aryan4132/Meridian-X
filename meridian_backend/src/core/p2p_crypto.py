@@ -4,6 +4,7 @@ Split from ``src.core.p2p`` (Phase 2 god-file refactor). Pure move —
 zero behavior changes. ``p2p.py`` re-exports every symbol so existing
 imports (``from src.core.p2p import ...``) keep working.
 """
+import logging
 
 import hashlib
 import os
@@ -121,14 +122,14 @@ def authenticate_p2p_peer_challenge(peer_ip: str, peer_port: int, shared_secret:
             from src.core.audit_logger import log_sensitive_action
             log_sensitive_action("P2P_AUTH", "peer_challenge", {"peer_ip": peer_ip, "peer_port": peer_port}, "FAILED")
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         return False
     finally:
         if sock:
             try:
                 sock.close()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
 
 def respond_p2p_peer_challenge(nonce: str, shared_secret: str = "") -> str:

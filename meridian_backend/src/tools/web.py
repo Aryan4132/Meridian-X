@@ -1,3 +1,4 @@
+import logging
 import httpx
 import os
 from typing import Dict, Any
@@ -27,7 +28,7 @@ def _get_tavily_key() -> str:
                             key = raw
                     break
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return key or ""
 
 
@@ -37,7 +38,7 @@ def search_web(query: str, use_spatial_bias: bool = True) -> str:
             from src.tools.geo_location import bias_query_spatially
             query = bias_query_spatially(query)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # 1. Primary: Tavily (reliable, API key already configured in user profile)
     tavily_key = _get_tavily_key()

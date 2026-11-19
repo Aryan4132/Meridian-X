@@ -1,3 +1,4 @@
+import logging
 import os
 import sys
 import json
@@ -320,6 +321,6 @@ class LspClient:
                 try:
                     self.process.terminate()
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             self.process = None
         print("[LSP Client] Server stopped.")

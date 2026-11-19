@@ -1,6 +1,7 @@
 """
 commits.py — Git commit whisperer, workspace change tracker, presence arrival, clipboard intelligence, and follow-ups.
 """
+import logging
 
 import os
 import re
@@ -438,4 +439,4 @@ def check_git_status():
                 mascot_state="diagnostic"
             )
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)

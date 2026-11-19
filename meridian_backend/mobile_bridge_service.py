@@ -147,11 +147,12 @@ def api_network_endpoints():
 async def mobile_websocket(websocket: WebSocket, device_id: Optional[str] = None):
     """Full-duplex WebSocket bridge connection endpoint."""
     from src.core.mobile_bridge import verify_mobile_ws_token, is_streaming_request
-    if not verify_mobile_ws_token(websocket.query_params.get("token")):
+    from src.core.auth import is_websocket_authorized
+    if not (is_websocket_authorized(websocket) or verify_mobile_ws_token(websocket.query_params.get("token"))):
         await websocket.accept()
         await websocket.send_text(json.dumps({
             "type": "command_error",
-            "error": "Authentication required. Please configure your pairing password."
+            "error": "Authentication required. Re-scan the pairing QR code in Meridian-X desktop settings."
         }))
         await websocket.close(code=4401)
         return

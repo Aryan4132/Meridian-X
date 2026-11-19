@@ -1,3 +1,4 @@
+import logging
 import os
 import json
 import time
@@ -184,7 +185,7 @@ def get_auditor_model() -> str:
         if model:
             return str(model)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     auditor = os.environ.get("MERIDIAN_AUDITOR_MODEL")
     if auditor:
         return auditor
@@ -196,7 +197,7 @@ def get_model_source() -> str:
         if source:
             return str(source).strip()
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return os.environ.get("MERIDIAN_MODEL_SOURCE", "local").strip()
 
 def set_model_source(source: str) -> None:
@@ -209,7 +210,7 @@ def get_api_provider() -> str:
         if prov:
             return str(prov)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return os.environ.get("MERIDIAN_PROVIDER", "ollama").strip()
 
 def set_api_provider(provider: str) -> None:
@@ -234,7 +235,7 @@ def get_task_routing_enabled() -> bool:
             if isinstance(val, str):
                 return val.lower() in ("true", "1", "yes")
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return os.environ.get("MERIDIAN_TASK_ROUTING_ENABLED", "false").lower() in ("true", "1", "yes")
 
 def set_task_routing_enabled(enabled: bool) -> None:
@@ -256,7 +257,7 @@ def get_task_model_routes() -> dict:
                 merged.update(val)
                 return merged
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return dict(DEFAULT_TASK_ROUTES)
 
 def set_task_model_routes(routes: dict) -> None:
@@ -268,7 +269,7 @@ def get_brain_model() -> str:
         if model:
             return str(model)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return os.environ.get("MERIDIAN_MODEL", "")
 
 def get_vision_model() -> str:
@@ -277,7 +278,7 @@ def get_vision_model() -> str:
         if model:
             return str(model)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return os.environ.get("MERIDIAN_VISION_MODEL", "")
 
 def load_db_keys_to_env():
@@ -319,7 +320,7 @@ def load_db_keys_to_env():
                 if val is not None and val != "":
                     os.environ[env_key] = str(val)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
 def get_budget_cap() -> float:
     """Gets configured monthly budget cap in USD (default $10.00)."""

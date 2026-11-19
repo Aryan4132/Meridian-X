@@ -1,3 +1,4 @@
+import logging
 import os
 import sqlite3
 import pymongo
@@ -36,7 +37,7 @@ def _create_tables(conn: sqlite3.Connection) -> None:
     try:
         cursor.execute("ALTER TABLE semantic_cache ADD COLUMN ttl_hours INTEGER DEFAULT 24")
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS conversations (
@@ -124,7 +125,7 @@ def _create_tables(conn: sqlite3.Connection) -> None:
     try:
         cursor.execute("ALTER TABLE thought_logs ADD COLUMN tool_name TEXT")
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS token_spend_logs (
@@ -195,7 +196,7 @@ def _ensure_schema(conn: sqlite3.Connection):
             _create_tables(conn)
             _schema_initialized = True
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
 def get_sqlite_conn() -> sqlite3.Connection:
     """Returns an optimized SQLite connection with WAL journal mode and self-healing schema."""
@@ -210,7 +211,7 @@ def get_sqlite_conn() -> sqlite3.Connection:
         conn.execute("PRAGMA cache_size=-64000;")
         conn.execute("PRAGMA mmap_size=268435456;")
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     _ensure_schema(conn)
     return conn
 
@@ -226,13 +227,13 @@ def get_db_cursor() -> Generator[sqlite3.Cursor, None, None]:
         try:
             conn.rollback()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         raise
     finally:
         try:
             conn.close()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
 def init_tables() -> None:
     """Initialize all SQLite tables and query-path indexes."""

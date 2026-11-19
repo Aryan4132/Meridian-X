@@ -79,7 +79,7 @@ def trigger_emergency_lockdown(pin: Optional[str] = None) -> Dict[str, Any]:
         from src.core.vault import freeze_vault
         freeze_vault()
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     logger.warning("[Emergency Lockdown] EMERGENCY LOCKDOWN ACTIVATED. System is isolated and locked.")
     
@@ -117,7 +117,7 @@ def verify_and_unlock(pin: str) -> Dict[str, Any]:
         from src.core.vault import unfreeze_vault
         unfreeze_vault()
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     logger.info("[Emergency Lockdown] Emergency Lockdown lifted. Normal operations restored.")
     return {

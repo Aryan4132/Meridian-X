@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:meridian_mobile/models/ram_telemetry.dart';
 import 'package:meridian_mobile/core/theme_engine.dart';
 import 'package:meridian_mobile/core/model_engines.dart';
-import 'package:meridian_mobile/core/mobile_tool_runner.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -115,45 +114,6 @@ void main() {
 
       final cloudState = state.copyWith(activeModel: CuratedModelsCatalog.cloudModels.first);
       expect(cloudState.buildEngine().engineType, ModelEngineType.cloudApi);
-    });
-
-    test('EngineManagerController downloads and cancels models properly', () async {
-      final controller = EngineManagerController();
-      final modelToDownload = CuratedModelsCatalog.onDeviceModels.firstWhere((m) => !m.isDownloaded);
-
-      // Start download
-      await controller.startDownload(modelToDownload.id);
-      final downloadedModel = controller.state.onDeviceModels.firstWhere((m) => m.id == modelToDownload.id);
-      expect(downloadedModel.isDownloaded, isTrue);
-      expect(downloadedModel.downloadProgress, 1.0);
-
-      // Cancel resets model state
-      controller.cancelDownload(modelToDownload.id);
-      final resetModel = controller.state.onDeviceModels.firstWhere((m) => m.id == modelToDownload.id);
-      expect(resetModel.isDownloaded, isFalse);
-      expect(resetModel.downloadProgress, 0.0);
-    });
-  });
-
-  group('Mobile Tool Runner & Intent Router Unit Tests', () {
-    test('Intent router separates PC automation from mobile local tasks', () {
-      expect(MobileToolRunner.classifyTarget('commit changes and push git branch'), ToolTarget.desktopRemote);
-      expect(MobileToolRunner.classifyTarget('run docker compose up in terminal'), ToolTarget.desktopRemote);
-      expect(MobileToolRunner.classifyTarget('open browser_use to search flights'), ToolTarget.desktopRemote);
-
-      expect(MobileToolRunner.classifyTarget('what is the weather today?'), ToolTarget.mobileLocal);
-      expect(MobileToolRunner.classifyTarget('check phone battery and connectivity'), ToolTarget.mobileLocal);
-      expect(MobileToolRunner.classifyTarget('summarize recent notes'), ToolTarget.mobileLocal);
-    });
-
-    test('executeSearch and getMobileDeviceStatus return valid outputs', () async {
-      final searchRes = await MobileToolRunner.executeSearch('quantum computing');
-      expect(searchRes.success, isTrue);
-      expect(searchRes.output, contains('quantum computing'));
-
-      final statusRes = await MobileToolRunner.getMobileDeviceStatus();
-      expect(statusRes.success, isTrue);
-      expect(statusRes.data?['battery_level'], 84);
     });
   });
 }

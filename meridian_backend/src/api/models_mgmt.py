@@ -1,3 +1,4 @@
+import logging
 import os
 import json
 import urllib.request
@@ -63,11 +64,11 @@ def get_ollama_models(host: Optional[str] = None):
                     elif isinstance(m, dict):
                         models.append(m.get("model"))
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         if models:
             return {"models": list(set(models))}
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     try:
         url = f"{ollama_host.rstrip('/')}/api/tags"
@@ -79,7 +80,7 @@ def get_ollama_models(host: Optional[str] = None):
             if models:
                 return {"models": list(set(models))}
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     return {"models": []}
 
@@ -104,7 +105,7 @@ async def get_provider_models(provider: str, host: Optional[str] = None, api_key
                     models = [m["id"] for m in data.get("data", []) if "gpt" in m["id"].lower()]
                     return {"models": sorted(models)}
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         return {"models": ["gpt-4o", "gpt-4o-mini", "o1", "o3-mini"]}
 
     if provider == "anthropic":
@@ -123,7 +124,7 @@ async def get_provider_models(provider: str, host: Optional[str] = None, api_key
                     models = [m["name"].replace("models/", "") for m in data.get("models", []) if "generateContent" in m.get("supportedGenerationMethods", [])]
                     return {"models": sorted(models)}
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         return {"models": ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash", "gemini-1.5-pro"]}
 
     if provider == "deepseek":
@@ -142,7 +143,7 @@ async def get_provider_models(provider: str, host: Optional[str] = None, api_key
                     models = [m["id"] for m in data.get("data", [])]
                     return {"models": sorted(models)}
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         return {"models": ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "deepseek-r1-distill-llama-70b"]}
 
     if provider == "openrouter":
@@ -155,7 +156,7 @@ async def get_provider_models(provider: str, host: Optional[str] = None, api_key
                     models = [m["id"] for m in data.get("data", [])]
                     return {"models": sorted(models[:50])}
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     return {"models": []}
 

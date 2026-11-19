@@ -3,6 +3,7 @@ Downloads Janitor (KNOW-01)
 Auto-sorts downloads folder by category, identifies duplicate files via SHA256 hashes,
 and enforces age-out policies.
 """
+import logging
 
 import os
 import hashlib
@@ -50,7 +51,7 @@ def scan_downloads_folder(directory_path: str = "") -> str:
                     digest = h.hexdigest()
                     file_hashes.setdefault(digest, []).append(entry.name)
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     except Exception as e:
         return f"Failed to scan directory: {e}"
 

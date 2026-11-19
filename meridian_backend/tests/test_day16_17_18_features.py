@@ -31,18 +31,6 @@ def test_day16_presence_briefing():
     trig = trigger_room_entry_briefing("Aryan")
     assert trig["status"] in ["triggered", "skipped"]
 
-def test_day16_polyglot():
-    from src.core.polyglot import get_supported_languages, translate_speech_to_code, detect_programming_intent
-
-    langs = get_supported_languages()
-    assert len(langs) >= 50
-    assert "Spanish" in langs
-
-    res = translate_speech_to_code("write a python function to compute fibonacci", source_language="Spanish")
-    assert res["status"] == "success"
-    assert "def " in res["code_snippet"]
-    assert detect_programming_intent("write code for sorting list") is True
-
 def test_day16_vision_gesture():
     from src.core.vision_gesture import process_gesture_frame, get_recent_gestures
 

@@ -17,6 +17,10 @@ router = APIRouter(prefix="/api/browser", tags=["browser_extension"])
 @router.websocket("/extension")
 async def websocket_browser_extension(websocket: WebSocket) -> None:
     """WebSocket endpoint connecting the Meridian Manifest V3 extension."""
+    from src.core.auth import is_websocket_authorized
+    if not is_websocket_authorized(websocket, allow_extension_origin=True):
+        await websocket.close(code=4401)
+        return
     await extension_manager.connect(websocket)
     try:
         while True:

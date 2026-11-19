@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -146,8 +148,51 @@ class RamTelemetryState {
   }
 }
 
+/// Parses `/proc/meminfo` text into (total, available) megabytes.
+/// Returns null if the needed fields are missing.
+({double totalMb, double availableMb})? parseMeminfo(String text) {
+  int? kb(String key) {
+    final m = RegExp('^$key:\\s+(\\d+)\\s*kB', multiLine: true).firstMatch(text);
+    return m == null ? null : int.tryParse(m.group(1)!);
+  }
+
+  final total = kb('MemTotal');
+  final available = kb('MemAvailable') ?? kb('MemFree');
+  if (total == null || available == null || total <= 0) return null;
+  return (totalMb: total / 1024, availableMb: available / 1024);
+}
+
 class RamTelemetryController extends StateNotifier<RamTelemetryState> {
-  RamTelemetryController() : super(const RamTelemetryState());
+  RamTelemetryController({String meminfoPath = '/proc/meminfo'})
+      : _meminfoPath = meminfoPath,
+        super(const RamTelemetryState()) {
+    refresh();
+    _timer = Timer.periodic(const Duration(seconds: 15), (_) => refresh());
+  }
+
+  final String _meminfoPath;
+  Timer? _timer;
+
+  /// Reads the device's real memory figures (Android/Linux expose them in
+  /// /proc/meminfo without any permission). Keeps the defaults elsewhere.
+  Future<void> refresh() async {
+    try {
+      final file = File(_meminfoPath);
+      if (!await file.exists()) return;
+      final parsed = parseMeminfo(await file.readAsString());
+      if (parsed != null && mounted) {
+        updateTelemetry(totalRamMb: parsed.totalMb, freeRamMb: parsed.availableMb);
+      }
+    } catch (_) {
+      // Unreadable on this platform; keep the previous values.
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   void setContextLength(int length) {
     state = state.copyWith(selectedContextLength: length.clamp(512, 8192));

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Activity, Radio, Cpu, Terminal, CheckCircle2, AlertTriangle, ShieldAlert } from 'lucide-react';
-import { API_BASE_URL } from '../config';
+import { API_BASE_URL, getApiKey } from '../config';
 
 interface AgentEvent {
   event_id: string;
@@ -38,7 +38,11 @@ export const AgentStatusStream: React.FC = () => {
   };
 
   const connectWebSocket = () => {
-    const wsUrl = API_BASE_URL.replace(/^https/, 'wss').replace(/^http/, 'ws') + '/ws/agent-status';
+    const apiKey = getApiKey();
+    // Same-machine connections are trusted by the backend; remote/proxied ones
+    // (Docker, remote server) must present the API key as ?token=.
+    const wsUrl = API_BASE_URL.replace(/^https/, 'wss').replace(/^http/, 'ws') + '/ws/agent-status'
+      + (apiKey ? `?token=${encodeURIComponent(apiKey)}` : '');
 
     const ws = new WebSocket(wsUrl);
 

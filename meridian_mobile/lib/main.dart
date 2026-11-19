@@ -10,10 +10,20 @@ import 'views/voice_mode_view.dart';
 import 'views/model_hub_view.dart';
 import 'views/settings_view.dart';
 import 'views/bottom_nav_dock.dart';
-import 'views/camera_vision_view.dart';
+import 'views/approval_card.dart';
+import 'package:path_provider/path_provider.dart';
 import 'views/remote_pairing_modal.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    // Persistent app storage: Android may wipe the cache/temp dir at any time,
+    // which would silently delete multi-GB model downloads.
+    EngineManagerController.modelsBaseDirectory =
+        await getApplicationSupportDirectory();
+  } catch (_) {
+    // Fall back to the temp dir (see EngineManagerController.getModelsDirectory).
+  }
   runApp(
     const ProviderScope(
       child: MeridianMobileApp(),
@@ -46,7 +56,6 @@ class MeridianHomeScreen extends ConsumerStatefulWidget {
 
 class _MeridianHomeScreenState extends ConsumerState<MeridianHomeScreen> {
   int _selectedTabIndex = 0;
-  bool _showVisionView = false;
 
   @override
   void initState() {
@@ -63,7 +72,9 @@ class _MeridianHomeScreenState extends ConsumerState<MeridianHomeScreen> {
     }
     final savedToken = await MeridianSecureStorage.getAuthToken();
     if (mounted) {
-      await ref.read(agentChatProvider.notifier).connect(savedUrl, token: savedToken);
+      await ref
+          .read(agentChatProvider.notifier)
+          .connect(savedUrl, token: savedToken);
     }
   }
 
@@ -96,10 +107,14 @@ class _MeridianHomeScreenState extends ConsumerState<MeridianHomeScreen> {
               height: 9,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: agentState.isConnected ? MeridianTheme.emeraldGreen : MeridianTheme.roseError,
+                color: agentState.isConnected
+                    ? MeridianTheme.emeraldGreen
+                    : MeridianTheme.roseError,
                 boxShadow: [
                   BoxShadow(
-                    color: (agentState.isConnected ? MeridianTheme.emeraldGreen : MeridianTheme.roseError)
+                    color: (agentState.isConnected
+                            ? MeridianTheme.emeraldGreen
+                            : MeridianTheme.roseError)
                         .withValues(alpha: 0.6),
                     blurRadius: 8,
                     spreadRadius: 1,
@@ -108,12 +123,15 @@ class _MeridianHomeScreenState extends ConsumerState<MeridianHomeScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            const Text(
-              'MERIDIAN-X',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.4,
-                fontSize: 16,
+            const Flexible(
+              child: Text(
+                'MERIDIAN-X',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.4,
+                  fontSize: 16,
+                ),
               ),
             ),
           ],
@@ -134,14 +152,24 @@ class _MeridianHomeScreenState extends ConsumerState<MeridianHomeScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.auto_awesome, color: colors.primaryAccent, size: 12),
+                  Icon(Icons.auto_awesome,
+                      color: colors.primaryAccent, size: 12),
                   const SizedBox(width: 6),
-                  Text(
-                    engineState.activeModel.name,
-                    style: TextStyle(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 11,
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                        maxWidth: MediaQuery.of(context).size.width * 0.3),
+                    child: Text(
+                      engineState.activeModel.engineType ==
+                              ModelEngineType.desktopBridge
+                          ? 'Desktop'
+                          : engineState.activeModel.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11,
+                      ),
                     ),
                   ),
                 ],
@@ -164,7 +192,9 @@ class _MeridianHomeScreenState extends ConsumerState<MeridianHomeScreen> {
                 Icon(Icons.speed, size: 11, color: colors.secondaryAccent),
                 const SizedBox(width: 4),
                 Text(
-                  '${telemetry.pingMs}ms',
+                  agentState.isConnected && telemetry.pingMs > 0
+                      ? '${telemetry.pingMs}ms'
+                      : '—',
                   style: TextStyle(
                     color: colors.textSecondary,
                     fontSize: 10,
@@ -189,50 +219,25 @@ class _MeridianHomeScreenState extends ConsumerState<MeridianHomeScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Camera Vision Scanner Viewport if toggled
-            if (_showVisionView) ...[
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: colors.primaryAccent.withValues(alpha: 0.5)),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  children: [
-                    const CameraVisionView(),
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: InkWell(
-                        onTap: () => setState(() => _showVisionView = false),
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: const BoxDecoration(
-                            color: Colors.black54,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.close, size: 16, color: Colors.white),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+            // Desktop safety-gate approvals waiting for the user
+            for (final req in agentState.pendingApprovals)
+              ApprovalCard(
+                request: req,
+                colors: colors,
+                onDecision: (approved) => ref
+                    .read(agentChatProvider.notifier)
+                    .respondToApproval(req.id, approved),
               ),
-            ],
 
             // Main Tab Viewport Stack (Preserves scroll & state)
             Expanded(
               child: IndexedStack(
                 index: _selectedTabIndex,
-                children: [
-                  ChatStreamView(
-                    onToggleVision: () => setState(() => _showVisionView = !_showVisionView),
-                    isVisionActive: _showVisionView,
-                  ),
-                  const VoiceModeView(),
-                  const ModelHubView(isEmbedded: true),
-                  const SettingsView(),
+                children: const [
+                  ChatStreamView(),
+                  VoiceModeView(),
+                  ModelHubView(isEmbedded: true),
+                  SettingsView(),
                 ],
               ),
             ),

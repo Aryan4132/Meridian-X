@@ -1,3 +1,4 @@
+import logging
 import os
 import secrets
 import hmac
@@ -152,6 +153,41 @@ def _is_loopback_request(request: Optional[HTTPConnection]) -> bool:
     return False
 
 
+def get_mobile_pairing_token() -> str:
+    """Token embedded in the mobile pairing QR code.
+
+    Uses an explicit pairing password when one is set; otherwise the SHA-256
+    of MERIDIAN_API_KEY, which verify_provided_token already accepts. The raw
+    API key never leaves the machine, and there is no shared default token.
+    """
+    explicit = os.getenv("MERIDIAN_PAIRING_PASSWORD") or os.getenv("MERIDIAN_CUSTOM_PASSWORD")
+    if explicit:
+        return explicit
+    return compute_sha256(API_KEY)
+
+
+def is_websocket_authorized(websocket: Any, allow_extension_origin: bool = False) -> bool:
+    """Authorize a WebSocket handshake.
+
+    Same-machine connections from the desktop app are trusted (the Origin check
+    stops a random website in the user's browser from connecting to
+    ws://127.0.0.1). Optionally, the Meridian browser extension's
+    chrome-extension:// origin is accepted from loopback. Everything else must
+    present a valid ?token=.
+    """
+    if os.getenv("DISABLE_AUTH") == "true":
+        return True
+    if _is_loopback_request(websocket):
+        return True
+    if allow_extension_origin:
+        client_host = getattr(getattr(websocket, "client", None), "host", "") or ""
+        origin = (websocket.headers.get("origin") or "").strip().lower()
+        if client_host in {"127.0.0.1", "::1"} and origin.startswith(("chrome-extension://", "moz-extension://")):
+            return True
+    token = websocket.query_params.get("token")
+    return bool(token) and verify_provided_token(token)
+
+
 # --- Admin guard -------------------------------------------------------------
 def require_admin(
     request: Request,
@@ -297,7 +333,7 @@ def get_user_roles_from_request(request: Request) -> list:
             if decoded:
                 return ["user"]
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # 4. Try to get roles from header (for testing/internal proxies)
     roles_header = request.headers.get("X-User-Roles") if hasattr(request, "headers") else None
@@ -308,7 +344,7 @@ def get_user_roles_from_request(request: Request) -> list:
             if isinstance(roles, list):
                 return roles
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     return ["viewer"]  # Default untrusted role
 
@@ -325,11 +361,12 @@ async def require_api_key(
         return True
 
     if req is not None and getattr(req, "scope", {}).get("type") == "websocket":
+        # WebSocket handlers authenticate themselves via is_websocket_authorized().
         return True
 
     if req is not None and hasattr(req, "url"):
         path = req.url.path
-        if path in ("/api/health", "/docs", "/redoc", "/openapi.json", "/api/network/endpoints", "/ws") or path.startswith(("/api/auth/oauth", "/api/ws")):
+        if path in ("/api/health", "/docs", "/redoc", "/openapi.json") or path.startswith("/api/auth/oauth"):
             return True
 
     if req is not None and _is_loopback_request(req):
@@ -363,7 +400,7 @@ async def require_api_key(
             status="FAILED"
         )
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,

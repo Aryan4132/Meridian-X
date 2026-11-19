@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme_engine.dart';
-import '../providers/agent_chat_provider.dart';
 import '../providers/voice_orb_provider.dart';
 import 'voice_orb_hud.dart';
 
@@ -14,7 +13,6 @@ class VoiceModeView extends ConsumerWidget {
     final colors = themeState.colors;
     final voiceState = ref.watch(voiceOrbProvider);
     final voiceNotifier = ref.read(voiceOrbProvider.notifier);
-    final agentState = ref.watch(agentChatProvider);
 
     final isListening = voiceState.state == OrbListeningState.listening;
 
@@ -66,7 +64,12 @@ class VoiceModeView extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        isListening ? 'SPEECH DETECTION ACTIVE' : 'VOICE ENGINE READY',
+                        switch (voiceState.state) {
+                          OrbListeningState.listening => 'LISTENING',
+                          OrbListeningState.processing => 'PROCESSING',
+                          OrbListeningState.speaking => 'SPEAKING',
+                          OrbListeningState.idle => 'READY',
+                        },
                         style: TextStyle(
                           color: isListening ? colors.primaryAccent : colors.textSecondary,
                           fontSize: 11,
@@ -78,10 +81,15 @@ class VoiceModeView extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    agentState.activePrompt ??
-                        (isListening
-                            ? 'Speak naturally. Kokoro neural voice & VAD will detect your voice...'
-                            : 'Tap the orb or mic button below to start real-time duplex voice conversation.'),
+                    voiceState.error ??
+                        (voiceState.transcript.isNotEmpty
+                            ? voiceState.transcript
+                            : switch (voiceState.state) {
+                                OrbListeningState.listening => 'Listening… speak now.',
+                                OrbListeningState.processing => 'Thinking…',
+                                OrbListeningState.speaking => 'Speaking the reply…',
+                                OrbListeningState.idle => 'Tap Listen and speak. Your words go to the model selected in the Models tab.',
+                              }),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: colors.textPrimary,
@@ -111,8 +119,8 @@ class VoiceModeView extends ConsumerWidget {
 
                 // Primary Listen / Cutoff Button
                 _VoiceActionButton(
-                  icon: isListening ? Icons.stop_rounded : Icons.graphic_eq_rounded,
-                  label: isListening ? 'Cutoff' : 'Listen',
+                  icon: voiceState.state == OrbListeningState.idle ? Icons.graphic_eq_rounded : Icons.stop_rounded,
+                  label: voiceState.state == OrbListeningState.idle ? 'Listen' : 'Stop',
                   isActive: isListening,
                   isPrimary: true,
                   colors: colors,
@@ -122,20 +130,11 @@ class VoiceModeView extends ConsumerWidget {
 
                 // Audio Output Toggle
                 _VoiceActionButton(
-                  icon: Icons.volume_up_rounded,
-                  label: 'Speaker',
-                  isActive: true,
+                  icon: voiceState.speakReplies ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                  label: voiceState.speakReplies ? 'Speak replies' : 'Silent',
+                  isActive: voiceState.speakReplies,
                   colors: colors,
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: const Text('Audio output: System speaker routing active'),
-                        duration: const Duration(seconds: 1),
-                        backgroundColor: colors.surfaceLight,
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                  },
+                  onTap: () => voiceNotifier.toggleSpeakReplies(),
                 ),
               ],
             ),

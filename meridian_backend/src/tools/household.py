@@ -10,7 +10,7 @@ from typing import List, Dict, Any
 
 from src.core.atomic_storage import atomic_write_json, safe_load_json
 
-HOUSEHOLD_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "household_ops.json")
+HOUSEHOLD_FILE = os.path.join(os.environ.get("MERIDIAN_DATA_DIR") or os.path.join(os.path.dirname(os.path.dirname(__file__)), "data"), "household_ops.json")
 
 def _load_household() -> Dict[str, Any]:
     return safe_load_json(HOUSEHOLD_FILE, default={"pantry": [], "groceries": [], "chores": []})

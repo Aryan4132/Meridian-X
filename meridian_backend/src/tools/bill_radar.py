@@ -10,7 +10,7 @@ from typing import List, Dict, Any, Optional
 
 from src.core.atomic_storage import atomic_write_json, safe_load_json
 
-BILLS_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "bills.json")
+BILLS_FILE = os.path.join(os.environ.get("MERIDIAN_DATA_DIR") or os.path.join(os.path.dirname(os.path.dirname(__file__)), "data"), "bills.json")
 
 def _load_bills() -> List[Dict[str, Any]]:
     return safe_load_json(BILLS_FILE, default=[])

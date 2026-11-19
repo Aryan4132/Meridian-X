@@ -48,7 +48,7 @@ class WhatBrokeDetective:
                             rel = os.path.relpath(full_path, self.workspace_root)
                             affected_files.append(rel)
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         diagnoses = []
         if error_text:

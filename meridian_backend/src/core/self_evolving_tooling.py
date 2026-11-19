@@ -133,7 +133,7 @@ class SelfEvolvingToolingManager:
                 try:
                     os.remove(temp_path)
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     def register_permanent_tool(self, sandbox_id: str) -> Dict[str, Any]:
         """Promotes a tested tool from sandbox into permanent workspace tools directory."""

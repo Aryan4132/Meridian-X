@@ -1,3 +1,4 @@
+import logging
 import os
 import json
 import time
@@ -68,7 +69,7 @@ def scan_workspaces(parent_dir: str = None) -> str:
                 if "psycopg2" in req_content:
                     databases.append("PostgreSQL")
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                 
         # 2. Check Node/Javascript package.json
         pkg_path = os.path.join(path, "package.json")
@@ -98,7 +99,7 @@ def scan_workspaces(parent_dir: str = None) -> str:
                 if "mongodb" in all_deps:
                     databases.append("MongoDB")
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                 
         # 3. Check Rust Cargo.toml
         cargo_path = os.path.join(path, "Cargo.toml")
@@ -116,7 +117,7 @@ def scan_workspaces(parent_dir: str = None) -> str:
                 if "rusqlite" in cargo_content or "sqlx" in cargo_content:
                     databases.append("SQLite")
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                 
         # Deduplicate languages/frameworks
         languages = list(set(languages))
@@ -143,7 +144,7 @@ def scan_workspaces(parent_dir: str = None) -> str:
                     if len(files) > 50 or (has_py and has_js and has_rs):
                         break
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             if has_py:
                 languages.append("Python")
             if has_js:

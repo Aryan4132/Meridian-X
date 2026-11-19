@@ -1,7 +1,7 @@
 name: meridian_mobile
 description: "Meridian-X Mobile Agent Control Hub"
 publish_to: 'none'
-version: 0.1.7+7
+version: 0.1.8+8
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -15,7 +15,7 @@ dependencies:
   flutter_riverpod: ^2.5.1
 
   # Networking & WebSockets
-  web_socket_channel: ^2.4.4
+  web_socket_channel: ^3.0.3
 
   # Secure Encrypted Storage & Cryptography
   flutter_secure_storage: ^9.0.0
@@ -27,6 +27,10 @@ dependencies:
   # Micro-Animations & UI Enhancements
   flutter_animate: ^4.5.0
   google_fonts: ^6.1.0
+  path_provider: ^2.1.6
+  mobile_scanner: ^7.3.0
+  speech_to_text: ^7.3.0
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:

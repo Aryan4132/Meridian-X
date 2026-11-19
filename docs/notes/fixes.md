@@ -119,7 +119,7 @@
 ### Phase 5: Workspace Hygiene & Verification
 1. **`.gitignore` Updates:**
    - **Ignore:** `meridian_snapshots/`, `meridian_backend/src/data/screenshot_memory/`, `meridian_backend/certs/`, `*.enc` (keep `vault.enc` ignored).
-   - **Track:** `PROJECT_CONTEXT.md`, `SPEC.md`, `tasks.md`, `tasks/`.
+   - **Track:** `PROJECT_CONTEXT.md`, `SPEC.md`, `docs/notes/tasks.md`, `tasks/`.
 2. **Remove Git Artifacts:** Clean out `dummy_test_data_dir/` and untracked outputs in `generated_repos/`.
 3. **Atomic Commits:** Commit in small logical batches (<15 files per commit) with `feat:`, `fix:`, or `chore:` prefixes. Avoid `meridian_checkpoint:*` auto-commits.
 4. **Final Proof Gate:**

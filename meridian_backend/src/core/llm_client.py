@@ -81,7 +81,7 @@ async def call_llm(
             from database import get_brain_model
             active_model = get_brain_model()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     # Estimate prompt tokens
     raw_prompt_text = " ".join([m.get("content", "") for m in sanitized_messages])

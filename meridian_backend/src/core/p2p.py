@@ -1,3 +1,4 @@
+import logging
 import os
 import socket
 import threading
@@ -198,7 +199,7 @@ class P2PSyncNode:
                 self.zeroconf.unregister_service(self.service_info)
                 self.zeroconf.close()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             self.zeroconf = None
             self.service_info = None
 
@@ -207,12 +208,12 @@ class P2PSyncNode:
             try:
                 self.tcp_socket.close()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         if self.udp_socket:
             try:
                 self.udp_socket.close()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                 
         return "P2P Sync daemon stopped."
 
@@ -332,7 +333,7 @@ class P2PSyncNode:
                 msg = f"MERIDIAN_PEER:{self.port}"
                 s.sendto(msg.encode('utf-8'), ('255.255.255.255', UDP_DISCOVERY_PORT))
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             time.sleep(10)  # Broadcast every 10 seconds
         s.close()
 
@@ -413,7 +414,7 @@ class P2PSyncNode:
                 collection = db_conn["knowledge_graph"]
                 local_data["knowledge_graph"] = list(collection.find({}, {"_id": 0}))
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                 
         # Load local semantic cache
         try:
@@ -432,7 +433,7 @@ class P2PSyncNode:
                 for r in rows
             ]
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         sync_summary = []
         for peer_ip, peer_port in list(self.peers):
@@ -473,7 +474,7 @@ class P2PSyncNode:
                     try:
                         s.close()
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                 
         return "\n".join(sync_summary)
 

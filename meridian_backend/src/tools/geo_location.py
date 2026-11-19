@@ -1,3 +1,4 @@
+import logging
 import httpx
 import os
 import time
@@ -135,7 +136,7 @@ def get_localized_weather(city: Optional[str] = None) -> str:
         if res.status_code == 200 and res.text.strip():
             return f"Weather briefing for {target_city}: {res.text.strip()}"
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     return f"Weather information currently unavailable for {target_city}."
 

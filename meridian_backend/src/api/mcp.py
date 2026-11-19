@@ -1,3 +1,4 @@
+import logging
 import os
 import json
 import shutil
@@ -225,7 +226,7 @@ def list_skills():
                                     description = line.strip()[2:].strip()[:100]
                                     break
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                     skills.append(SkillInfo(
                         name=item,
                         description=description,

@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 from typing import Dict, Any, List, Optional
@@ -70,7 +71,7 @@ def _extract_pdf_layout_and_tables(file_path: str) -> str:
         try:
             page.extract_text(visitor_text=visitor_body)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
         if not page_fragments:
             text_parts.append(page.extract_text() or "")

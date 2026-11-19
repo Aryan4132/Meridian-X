@@ -1,3 +1,4 @@
+import logging
 import os
 import time
 import asyncio
@@ -129,7 +130,7 @@ def execute_scheduled_goal(goal: str, priority: str = "normal"):
                                 run_log_parts.append(f"🤖 Thought:\n{thought_str}\n")
                             current_thought = []
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
                 elif event_type == "text":
                     current_output.append(data_payload)
                 elif event_type == "warning":
@@ -139,7 +140,7 @@ def execute_scheduled_goal(goal: str, priority: str = "normal"):
                         if text:
                             run_log_parts.append(f"⚠️ Warning: {text}\n")
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
             # Flush final output and any remaining thought
             thought_str = "".join(current_thought).strip()
@@ -171,7 +172,7 @@ def execute_scheduled_goal(goal: str, priority: str = "normal"):
             log_content = "\n".join(run_log_parts) + f"\n[Execution Error] {e}"
             add_background_run(goal, "failed", log_content)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
 
 def start_scheduler():

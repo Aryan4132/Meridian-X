@@ -1,3 +1,4 @@
+import logging
 import os
 import subprocess
 import webbrowser
@@ -73,7 +74,7 @@ def api_vision_screenshot():
             try:
                 os.remove(temp_path)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
 @router.get("/api/browser/frame")
 def api_browser_get_frame():

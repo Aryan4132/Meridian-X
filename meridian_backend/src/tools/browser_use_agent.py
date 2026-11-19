@@ -4,6 +4,7 @@ Executes multi-step browser tasks on live, visible desktop browser sessions
 using Set-of-Marks visual overlay badges, accessibility tree indexing, and
 interactive Playwright actions.
 """
+import logging
 
 import os
 import re
@@ -33,7 +34,7 @@ def _get_page_url() -> str:
         if web_browser._page and not web_browser._page.is_closed():
             return web_browser._page.url or ""
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return ""
 
 
@@ -44,7 +45,7 @@ def _get_page_title() -> str:
         if web_browser._page and not web_browser._page.is_closed():
             return web_browser._page.title() or ""
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
     return ""
 
 
@@ -213,7 +214,7 @@ Do NOT include markdown formatting or explanations. JSON only:"""
                     final_result = "Browser navigation interrupted by user."
                     break
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
             curr_url = _get_page_url()
             curr_title = _get_page_title()

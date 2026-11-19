@@ -173,7 +173,7 @@ class AutonomousWebBrowser:
             if self._playwright:
                 self._playwright.stop()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
         finally:
             self._page = None
             self._browser = None
