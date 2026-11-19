@@ -30,7 +30,7 @@ jobs:
           cd meridian_backend
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install ruff pytest pytest-asyncio
+          pip install ruff pytest pytest-asyncio pytest-timeout
 
       - name: Lint with Ruff
         run: |
