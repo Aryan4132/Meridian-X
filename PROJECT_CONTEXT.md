@@ -1,7 +1,7 @@
 # MERIDIAN-X SYSTEM ARCHITECTURE & TECHNICAL CONTEXT DOCUMENT
 
 > **Target Audience**: AI Agents, Technical Automation Parsers & Developers  
-> **Version**: `v0.1.7`  
+> **Version**: `v0.1.8`  
 > **Last Updated**: `2026-11-17`  
 > **Repository Roots**:  
 > Core Application: `c:/Users/aryan/OneDrive/Dokumen/Mini_Project/Meridian-X`  
@@ -15,14 +15,14 @@
 - **Type**: Agentic Desktop Workspace Companion, Autonomous ReAct Engine & Multi-Agent Ecosystem
 - **OS Support**: Windows 11 (64-bit), macOS 12+ (Apple Silicon/Intel), Linux (Ubuntu/Debian/Arch/Fedora), Android (10+)
 - **Frontend Stack**: Tauri v2, React 19, TypeScript, Vite, Three.js (3D Mascot), Anime.js, Tailwind CSS v4, Lucide Icons, Glassmorphism Tokens
-- **Mobile Stack**: Flutter 3.29+, Dart 3.7+, `dart:io` `HttpClient` Direct HTTPS REST Inference (Gemini, Groq, OpenAI, DeepSeek, Anthropic), GGUF Chunked HTTP Downloader with Magic Byte (`0x46554747`) Verification, Secure Storage (`flutter_secure_storage`), Animated Frosted Glass Dock, Spatial Voice Orb HUD, Zero Desktop Dependency Mode
+- **Mobile Stack**: Flutter 3.29+, Dart 3.7+, `dart:io` `HttpClient` direct cloud inference (Gemini, Groq, OpenAI, Anthropic, DeepSeek, OpenRouter) with live per-provider model lists, verified GGUF downloader (size + magic-byte check, stored via `path_provider`), `flutter_secure_storage`, QR pairing (`mobile_scanner`), voice via Android speech recognition (`speech_to_text`) + `flutter_tts`, `web_socket_channel` 3.x bridge
 - **Backend Stack**: Python 3.10+, FastAPI (Modular `src/api/` Routers), Uvicorn, SlowAPI, Pydantic v2, PyInstaller
 - **Inference Layer**:
   - Local LLMs via Ollama (`Llama 3.2`, `Llama 3.1`, `Qwen 2.5`, `Mistral`) with Quantization Selection (`Q4_K_M`, `Q4_0`, `Q5_K_M`, `Q8_0`, `F16`)
   - Cloud Providers (OpenAI, Anthropic, Gemini, Groq, OpenRouter, DeepSeek)
-  - Mobile Direct Inference (Cloud HTTPS REST + On-Device GGUF local model storage)
+  - Mobile Direct Inference (Cloud HTTPS REST; GGUF models can be downloaded, but on-device inference is not implemented yet)
 - **Storage & RAG Layer**: Turbovec (Sub-ms Vector RAG), SQLite WAL (`database.py`), MongoDB (Graph RAG Sync), Temporal Graph Engine, Cognitive Graph (`src/core/cognitive_graph.py`)
-- **Voice Engine**: Supertonic local TTS (10 voices), Faster-Whisper local STT, OpenWakeWord ONNX Engine ("Hey Meridian"), Mobile Voice Orb with live VAD and dynamic speech waveforms
+- **Voice Engine**: Supertonic local TTS (10 voices), Faster-Whisper local STT, OpenWakeWord ONNX Engine ("Hey Meridian"); mobile voice uses Android speech recognition + system TTS
 - **Automation & Integration**: BrowserUseAgent (Set-of-Marks visual DOM indexing), Model Context Protocol (MCP), Playwright Web Agent, Desktop GUI Macros, LSP Code Server, P2P Mesh Network, Standalone Resilient Bridge Daemon (Port 4133)
 
 ---
@@ -32,7 +32,7 @@
 ### 🧠 Autonomous ReAct Reasoning Engine
 
 - Asynchronous **Reason -> Act -> Observe** iterative loop modularized into dedicated execution components (`loop.py`, `loop_dispatcher.py`, `loop_parser.py`, `loop_stream.py`, `loop_executor.py`, `loop_planning.py`).
-- **Safety Gate & Confirmation Checkpoints**: Interactive confirmations for Tier >= 1 mutating actions with rollback checkpoints (`confirmations.py`, `checkpoints.py`).
+- **Safety Gate & Confirmation Checkpoints** (`confirmations.py`, `checkpoints.py`): every Tier >= 2 call (shell, `run_python`, deletions, outgoing email/messages) needs a human "yes" on the desktop or the paired phone; shell commands run unasked only if they match a read-only allowlist with no chaining/redirection. Only the user can relax the gate (Unrestricted mode or `MERIDIAN_DISABLE_SYSTEM_GUARD=1`); model-written `force`/`bypass_guard` arguments are ignored. The LLM security auditor (`parse_audit_decision` in `loop_executor.py`) fails closed.
 - **Consensus Debate Gating Engine** (`consensus_engine.py`): Adversarial multi-agent debate gating automatically triggered for complex, destructive, or ambiguous plans prior to execution.
 - **Cognitive Graph & Code Intelligence**: Live AST symbol reference graph (`cognitive_graph.py`) and automated git reviewer (`auto_reviewer.py`).
 - **Self-Healing Parameter Engine**: Automatically catches tool schema signature mismatches against `TOOL_REGISTRY` and re-injects corrected arguments.
@@ -146,7 +146,7 @@
 ### ⚡ Speculative Concurrency Router
 
 - **Tier 0 Read-Only Tools** (`read_file`, `list_directory`, `search_web`): Executed concurrently via `asyncio.gather()`.
-- **Tier >= 1 Mutating Tools** (`write_file`, `run_command`, `gui_click`): Executed sequentially inside transactional safety gates.
+- **Tier >= 1 Mutating Tools** (`write_file`, `run_command`, `gui_click`): Executed sequentially inside transactional safety gates; Tier >= 2 waits for approval (see Safety Gate above).
 
 ### 🛡️ Enterprise Security Gateways (`SEC-01` to `SEC-26`)
 
@@ -187,14 +187,14 @@
 
 ### 📱 Meridian-X Mobile Suite (Sprints 51–54 · `MOB-01` to `MOB-16`)
 
-- **Standalone Autonomous Execution**: Direct client-side HTTPS REST streaming to Google Gemini 1.5 Flash, Groq LPU, OpenAI, DeepSeek, and Anthropic via native Dart `HttpClient` with zero desktop/PC dependency.
-- **Real GGUF Downloader & Validation**: Streams HuggingFace GGUF models directly to phone storage (`/meridian_models/`) with real-time byte tracking, cancellation support, and `0x46554747` GGUF header magic byte validation.
-- **Decoupled Standalone Mobile Chat**: User prompts dispatch directly through `activeEngine.streamInference()`, decoupling mobile chat from desktop WebSocket port 4132 while preserving companion bridge mode when connected.
-- **Executive Frosted Glass Mobile UI**: 4-tab floating capsule dock (`Chat`, `Voice`, `Models`, `Settings`), collapsible thought step accordions, 1-tap message copying, and keyboard-safe layout eliminating bottom render overflows.
-- **Spatial Voice HUD**: Full-screen Voice Orb HUD with dynamic waveform audio visualizer, live VAD indicator, interim transcript banner, and floating mic cutoff controls.
-- **Dual-Mode Companion**: Instantly pair with desktop backend via LAN IP or QR code for cross-device telemetry, or run detached as an on-device personal assistant.
-- **Verified Mobile Test Suite**: 30/30 unit and widget tests passing across layout, model hub, themes, engines, and chat dispatching.
-- **Production Artifact**: `executables/meridian-x_mobile.apk` (157.9 MB, debug release with embedded high-resolution adaptive and round launcher mipmaps).
+- **Standalone cloud chat** (`lib/core/model_engines.dart`): one entry per provider (Gemini, Groq, Anthropic, OpenAI, DeepSeek, OpenRouter). Saving a key calls the provider's model-list endpoint (`CloudApiEngine.listModels`) and the user picks the model; a retired choice is replaced automatically (`refreshCloudModels`). Prior turns are sent as history. Anthropic uses `anthropic-version: 2026-10-21`, default model `claude-opus-5-5`, server-side refusal fallbacks, and reads only `text` blocks.
+- **GGUF downloads**: streamed to `<app support dir>/meridian_models/<id>.gguf.part`, checked for size and `GGUF` magic, then renamed into place; failures surface in `downloadErrors`. **On-device inference is not implemented** — `OnDeviceLlamaEngine` returns `runtimeUnavailableMessage`.
+- **Desktop companion**: QR pairing (`lib/core/pairing_uri.dart`, `lib/views/qr_scan_screen.dart`) parses `meridian://pair?url=…&token=…`. Prompts go over `/ws` as `user_prompt`; the backend streams `thought_step` / `agent_reply`, forwards safety-gate `confirmation_request`s, and accepts `confirmation_response` only for confirmations it sent to that same socket. The app shows them as Approve/Reject cards (`lib/views/approval_card.dart`).
+- **Voice mode** (`lib/providers/voice_orb_provider.dart`): Android speech recognition with live transcript and sound levels → selected engine → spoken reply via `flutter_tts`.
+- **Telemetry**: RAM from `/proc/meminfo`; ping is the measured WebSocket round trip.
+- **Not yet real**: desktop `command` messages only echo back (`mobile_bridge.py`).
+- **Tests**: 54 Flutter tests, including local HTTP/WebSocket servers that exercise downloads, every provider's request format, model lists and the approval round trip.
+- **Artifact**: `flutter build apk --release` → `build/app/outputs/flutter-apk/app-release.apk` (~68 MB, debug-signed unless `android/key.properties` exists). `executables/` is gitignored; publish APKs through GitHub Releases.
 
 ---
 
@@ -333,7 +333,9 @@ graph TD
 | `/api/mcp/v1/tools` | `GET` | None | Returns reverse MCP server tool schemas for IDE consumption |
 | `/api/mcp/config` | `GET` / `POST` | Config JSON | Reads or updates external MCP marketplace configuration |
 | `/api/metrics` | `GET` | None | Prometheus telemetry metrics (request latency, CPU/RAM usage) |
-| `/ws` / `/api/ws/mobile` | `WebSocket` | `{ "type": str, "content": Any }` | Full-Duplex mobile bridge connection for Flutter companion |
+| `/ws` / `/api/ws/mobile` | `WebSocket` | `{ "type": str, "content": Any }` | Mobile bridge. `?token=` required except from the same machine. Client → `user_prompt`, `ping`, `confirmation_response`; server → `handshake_ack`, `thought_step`, `agent_reply`, `pong`, `confirmation_request`, `confirmation_closed` |
+| `/api/system/pairing-info` | `GET` | None | Pairing QR payload (`pairing_uri`, token, `lan_enabled`). Requires auth from non-local clients |
+| `/api/system/startup-status` | `GET` | None | Background services that failed to start, with errors |
 | `/api/workspace/summary` | `GET` | None | Workspace git state, active branch, and modified files summary |
 | `/api/models/quantizations` | `GET` | `{ "model": str }` | Returns available quantization options (`Q4_K_M`, etc.) |
 | `/api/memory/consolidate` | `POST` | `{ "session_id": str }` | Triggers autonomous conversation summarization and cognitive graph sync |

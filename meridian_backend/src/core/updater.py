@@ -14,7 +14,7 @@ from typing import Dict, Any, Tuple, Optional
 
 logger = logging.getLogger("meridian_updater")
 
-CURRENT_VERSION = "0.1.7"
+CURRENT_VERSION = "0.1.8"
 GITHUB_RELEASES_URL = "https://api.github.com/repos/Aryan4132/Meridian-X/releases/latest"
 
 
@@ -81,7 +81,7 @@ class SystemUpdater:
                 try:
                     os.remove(backup_path)
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
             # Step 2: Swap target binary. On Windows running executables cannot be
             # overwritten with copy2, but CAN be renamed out of the path.
@@ -93,7 +93,7 @@ class SystemUpdater:
                     try:
                         os.remove(target_binary)
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
             # Step 3: Copy new binary to target path
             shutil.copy2(new_binary, target_binary)
@@ -109,7 +109,7 @@ class SystemUpdater:
                     try:
                         shutil.copy2(backup_path, target_binary)
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             return False, str(e)
 
     def health_probe_rollback(self, target_binary: str, backup_binary: str, health_url: Optional[str] = None, timeout_seconds: float = 15.0) -> bool:
@@ -131,7 +131,7 @@ class SystemUpdater:
                     healthy = True
                     break
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             time.sleep(1.0)
 
         if healthy:

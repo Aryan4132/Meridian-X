@@ -1,17 +1,41 @@
-# meridian_mobile
+# Meridian-X Mobile
 
-A new Flutter project.
+Android companion for Meridian-X. It works on its own with your cloud API keys, or paired with the desktop app so prompts run on your PC's agent.
 
-## Getting Started
+## What works
 
-This project is a starting point for a Flutter application.
+- **Cloud chat**: Gemini, Groq, OpenAI, Anthropic, DeepSeek and OpenRouter, called directly from the phone. Saving a key checks it and loads that provider's live model list (*Models → Cloud APIs → Change*).
+- **Desktop pairing**: tap the QR icon, then **Scan QR from desktop**, and scan the code shown in the desktop app's *Mobile Pairing* screen. Actions that need approval on the PC appear on the phone as Approve / Reject cards.
+- **Voice**: Android speech recognition → selected model → reply read aloud.
+- **Model downloads**: GGUF files are downloaded and verified into app storage.
 
-A few resources to get you started if this is your first Flutter project:
+## Not yet
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- **On-device inference**: downloaded models can't be run on the phone yet; the app says so.
+- **Desktop "commands"**: they only echo back for now.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Build
+
+```bash
+flutter pub get
+flutter test
+flutter build apk --release   # build/app/outputs/flutter-apk/app-release.apk
+```
+
+Without `android/key.properties` (see `android/key.properties.example`), the release APK is signed with the debug key. That works for sideloading but not for the Play Store.
+
+## Pairing over Wi-Fi
+
+The desktop backend listens only on `127.0.0.1` by default. Set `MERIDIAN_BIND_HOST=0.0.0.0` in the desktop's `.env`, restart it, and allow port `4132` through the firewall. The emulator can reach a desktop on the same PC at `ws://10.0.2.2:4132/ws` without that change.
+
+## Layout
+
+| Path | What it does |
+|---|---|
+| `lib/core/model_engines.dart` | Cloud providers, model lists, GGUF downloads |
+| `lib/core/websocket_client.dart` | Desktop WebSocket client |
+| `lib/core/pairing_uri.dart` | Parses the pairing QR |
+| `lib/providers/agent_chat_provider.dart` | Chat state, desktop messages, approvals |
+| `lib/providers/voice_orb_provider.dart` | Speech recognition and text-to-speech |
+| `lib/models/ram_telemetry.dart` | Device RAM from `/proc/meminfo` |
+| `test/` | Unit and widget tests, incl. local HTTP/WebSocket fakes |

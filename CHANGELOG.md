@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.1.8] — 2026-11-19
+
+### Security
+- Safety gate: every tier 2+ tool call (shell, `run_python`, deletions, outgoing email/messages) now asks first. Shell commands run unasked only if they match a read-only allowlist with no chaining or redirection.
+- Model-written `force` / `bypass_guard` arguments no longer skip approval. Only Unrestricted mode or `MERIDIAN_DISABLE_SYSTEM_GUARD=1` relaxes the gate.
+- The LLM security auditor rejects any reply without a clear `DECISION: APPROVED`, and is told to treat tool arguments as untrusted.
+- The backend binds to `127.0.0.1` by default (`MERIDIAN_BIND_HOST` to opt into LAN).
+- Every WebSocket (`/ws`, `/api/ws/mobile`, `/ws/agent-status`, `/api/browser/extension`) needs a token unless the connection comes from the desktop app on the same machine. The mobile "open LAN" mode is removed.
+- `/api/network/endpoints` is no longer public. The shared `meridian_local_pair` pairing token is replaced by a hash of `MERIDIAN_API_KEY`.
+
+### Mobile
+- Cloud providers fixed. Four of five were calling retired model IDs. The app now loads each provider's live model list, adds OpenRouter, sends earlier turns as context, and puts the Gemini key in a header instead of the URL.
+- GGUF downloads are verified (size + header) and stored in app storage. Failures show an error instead of writing a fake file. Fresh installs no longer claim a model is downloaded.
+- Real QR pairing scanner, and desktop approval requests shown on the phone as Approve / Reject cards.
+- Real voice mode (Android speech recognition + text-to-speech), real RAM figures and real ping.
+- Removed fake features: canned on-device replies (now an honest "not available"), the camera "vision scanner", and the made-up search/battery tool runner.
+- Fixed stale-socket events: a late close from a replaced connection no longer marks a new one disconnected.
+- Upgraded `web_socket_channel` to 3.x and `speech_to_text` to 7.x (6.x used `jcenter()`, which Gradle 9 removed).
+
+### Fixed
+- `GET /api/system/startup-status` lists background services that failed to start.
+- About 250 silent `except: pass` blocks now log at debug level.
+- The backend console handles emoji on Windows (UTF-8 output).
+- Runtime data (`src/data/`) is no longer tracked in git.
+- `bump_version.py` also updates `system.py`, `pyproject.toml`, `NavRail.tsx`, `PROJECT_CONTEXT.md` and the Flutter version.
+
+---
+
 ## [1.0.0] — General Availability (Day 30 Milestone) — 2026-11-12
 
 ### 🚀 Highlights & Production Readiness

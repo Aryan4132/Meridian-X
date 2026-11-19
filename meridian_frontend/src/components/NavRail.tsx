@@ -118,7 +118,7 @@ export default function NavRail() {
               fontFamily: "var(--font-mono, monospace)",
               letterSpacing: '0.06em',
             }}>
-              AUTONOMOUS v0.1.7
+              AUTONOMOUS v0.1.8
             </span>
           </div>
         )}

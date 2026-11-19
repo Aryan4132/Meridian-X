@@ -4,7 +4,7 @@
 
 ![Meridian-X Logo](logo.png)
 
-[![Version](https://img.shields.io/badge/version-0.1.7-blueviolet)](https://github.com/Aryan4132/Meridian-X/releases)
+[![Version](https://img.shields.io/badge/version-0.1.8-blueviolet)](https://github.com/Aryan4132/Meridian-X/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-blue?logo=tauri&logoColor=white)](https://tauri.app)
 [![Flutter](https://img.shields.io/badge/Flutter-v3.29%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
@@ -12,9 +12,9 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-async-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**Meridian-X** is an autonomous, privacy-focused desktop AI agent and mobile companion built on **Tauri v2**, **React 19**, **FastAPI**, and **Flutter**. It empowers developers with on-device local ReAct reasoning loops, multi-tier security gates, Model Context Protocol (MCP) server integration, local RAG vector search, a 3D desktop companion overlay, and a fully standalone or companion Android application with real cloud inference and on-device GGUF model downloading.
+**Meridian-X** is an autonomous, privacy-focused desktop AI agent and mobile companion built on **Tauri v2**, **React 19**, **FastAPI**, and **Flutter**. It empowers developers with on-device local ReAct reasoning loops, multi-tier security gates, Model Context Protocol (MCP) server integration, local RAG vector search, a 3D desktop companion overlay, and a standalone or desktop-companion Android app with direct cloud inference, voice chat, and QR pairing.
 
-[🌐 Releases](https://github.com/Aryan4132/Meridian-X/releases) · [📱 Android APK](executables/meridian-x_mobile.apk) · [📖 Quick Start](#-quick-start) · [🏗️ Architecture](#%EF%B8%8F-architecture) · [🛡️ Security](#%EF%B8%8F-security--safety-gates)
+[🌐 Releases](https://github.com/Aryan4132/Meridian-X/releases) · [📱 Android APK](https://github.com/Aryan4132/Meridian-X/releases/latest) · [📖 Quick Start](#-quick-start) · [🏗️ Architecture](#%EF%B8%8F-architecture) · [🛡️ Security](#%EF%B8%8F-security--safety-gates)
 
 ---
 
@@ -30,7 +30,9 @@
 
 - **Tier 0 (Read-Only)**: Parallel non-mutating operations (`read_file`, `list_directory`, `search_web`).
 - **Tier 1 (Safe Mutations)**: Monitored file modifications and structured script runs.
-- **Tier 2/3 (High-Risk Operations)**: Enforces interactive human-in-the-loop approval gates before executing desktop actions or system modifications.
+- **Tier 2/3 (High-Risk Operations)**: Every call asks you first, on the desktop or on your paired phone. This covers shell commands, `run_python`, deletions and sending email or messages.
+- **Shell allowlist**: Only plain read-only commands (`git status`, `ls`, `pwd`, …) run without asking; anything that chains, pipes or redirects needs approval.
+- **Only you can relax the gate**: Unrestricted PC mode or `MERIDIAN_DISABLE_SYSTEM_GUARD=1`. Flags the model writes into tool arguments are ignored, and the security auditor rejects any reply it can't read clearly.
 
 ### 🔌 Model Context Protocol (MCP) Integration
 
@@ -49,11 +51,11 @@
 
 ### 📱 Meridian-X Mobile (Standalone & Desktop Companion)
 
-- **Standalone Autonomous Execution**: Direct HTTPS REST inference to Google Gemini, Groq, OpenAI, DeepSeek, and Anthropic with zero PC desktop dependency.
-- **Real GGUF Downloader & Validation**: Streams HuggingFace GGUF models directly to phone storage with live byte tracking and `0x46554747` header magic byte validation.
-- **Executive Glassmorphic UI**: Floating 4-tab frosted glass dock (`Chat`, `Voice`, `Models`, `Settings`), collapsible thought accordions, 1-tap message copying, and zero keyboard layout overflows.
-- **Spatial Voice Mode**: Fullscreen voice orb HUD with real-time speech waveform visualization, Voice Activity Detection (VAD) indicator, and interim transcripts.
-- **Dual-Mode Companion**: Instantly pair with desktop backend via LAN IP or QR code for cross-device telemetry, or run detached as an on-device personal assistant.
+- **Standalone cloud chat**: Talk to Google Gemini, Groq, OpenAI, Anthropic, DeepSeek or OpenRouter directly from the phone with your own API key. No PC needed. Saving a key checks it and loads that provider's live model list, so you pick from models that actually exist. Earlier turns are sent as context.
+- **Desktop companion**: Scan the QR code in the desktop app's *Mobile Pairing* screen to connect. Prompts then run on your PC's agent, and any action that needs approval shows up on the phone as an Approve / Reject card.
+- **Voice mode**: Android speech recognition with a live transcript and real mic levels. What you say goes to the selected model, and the reply is read aloud (toggle *Speak replies*).
+- **Model downloads**: Downloads GGUF models from Hugging Face into app storage, checking file size and the GGUF header. On-device *inference* is **not** in this build yet; the app says so instead of answering.
+- **Real device telemetry**: RAM figures come from the phone, and ping is the measured round trip to the desktop.
 
 ---
 
@@ -183,16 +185,9 @@ npm run dev
 
 ### 3. Mobile Companion & Standalone App (Android)
 
-Pre-built Android package ready to test immediately:
-- **Download APK**: [`executables/meridian-x_mobile.apk`](executables/meridian-x_mobile.apk)
+- **Download APK**: from the [latest release](https://github.com/Aryan4132/Meridian-X/releases/latest), or build it yourself (below).
 
-Install on connected Android phone via ADB:
-
-```bash
-adb install -r executables/meridian-x_mobile.apk
-```
-
-Or run and compile with Flutter:
+Build and install with Flutter:
 
 ```bash
 cd meridian_mobile
@@ -201,16 +196,30 @@ flutter pub get
 # Run on connected handset / emulator
 flutter run
 
-# Compile standalone APK
-flutter build apk --debug
+# Build a release APK -> build/app/outputs/flutter-apk/app-release.apk
+flutter build apk --release
 ```
+
+```bash
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+Without `android/key.properties` the release APK is signed with the debug key: fine for sideloading, not accepted by the Play Store. See `android/key.properties.example`.
+
+**Pairing with the desktop over Wi-Fi**: the backend only listens on `127.0.0.1` by default. To let your phone connect:
+
+1. Add `MERIDIAN_BIND_HOST=0.0.0.0` to `.env` and restart Meridian-X.
+2. Allow port `4132` through the PC's firewall.
+3. Open *Mobile Pairing* on the desktop and tap **Scan QR from desktop** in the app.
+
+The QR code carries a pairing token derived from your `MERIDIAN_API_KEY`. Connections from other devices are rejected without it.
 
 ---
 
 ## 🛡️ Security & Safety Gates
 
 - **Encrypted Credential Vault**: Third-party API keys are stored in an AES-GCM encrypted local vault using hardware-bound key derivation.
-- **Strict Loopback Binding**: Backend REST and WebSocket ports bind strictly to `127.0.0.1`.
+- **Loopback by default**: The backend binds to `127.0.0.1` unless you set `MERIDIAN_BIND_HOST`. Requests from other machines need the API key, and every WebSocket needs a token. The only exception is the desktop app on the same machine; other websites open in your browser can't connect.
 - **CORS Protection**: Restricted to local application origins (`tauri://localhost`, `http://localhost:5173`).
 
 ---
