@@ -6,6 +6,7 @@ persists lessons to CognitiveGraph, and recalls past successful trajectories.
 
 import re
 import time
+import uuid
 import json
 import logging
 from typing import Dict, List, Any, Optional
@@ -48,7 +49,7 @@ class ReflectionEngine:
 
     def record_learned_lesson(self, rule: str, category: str = "correction", context: Optional[str] = None) -> Dict[str, Any]:
         """Persists a learned lesson node in the cognitive graph."""
-        node_id = f"lesson_{int(time.time() * 1000)}"
+        node_id = f"lesson_{int(time.time() * 1000)}_{uuid.uuid4().hex[:8]}"
         meta = {
             "rule": rule,
             "category": category,
@@ -65,7 +66,7 @@ class ReflectionEngine:
 
     def record_task_experience(self, goal: str, tools_used: List[str], outcome: str) -> Dict[str, Any]:
         """Saves a successful task trajectory for few-shot experience replay."""
-        node_id = f"exp_{int(time.time() * 1000)}"
+        node_id = f"exp_{int(time.time() * 1000)}_{uuid.uuid4().hex[:8]}"
         meta = {
             "goal": goal,
             "tools_used": tools_used,
