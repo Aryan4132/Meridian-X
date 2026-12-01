@@ -151,6 +151,10 @@ def bump_version(new_version):
     _sub_file(os.path.join("meridian_frontend", "src", "components", "NavRail.tsx"),
               r'(AUTONOMOUS v)\d+\.\d+\.\d+', r'\g<1>' + new_version)
     _sub_file("PROJECT_CONTEXT.md", r'(\*\*Version\*\*: `v)[^`]+(`)', r'\g<1>' + new_version + r'\g<2>')
+    _sub_file(os.path.join("meridian_mobile", "lib", "views", "settings_view.dart"),
+              r"(label:\s*'Mobile Engine Version',\s*value:\s*'v)[0-9]+\.[0-9]+\.[0-9]+[^']*(')",
+              r'\g<1>' + new_version + r'\g<2>',
+              flags=re.MULTILINE | re.DOTALL)
 
     # Flutter: version name plus an incremented Android build number (+N).
     pubspec = os.path.join(root_dir, "meridian_mobile", "pubspec.yaml")

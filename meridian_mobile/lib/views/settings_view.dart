@@ -254,7 +254,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 _TelemetryRow(
                   icon: Icons.info_outline,
                   label: 'Mobile Engine Version',
-                  value: 'v0.1.7 (Sprint 52)',
+                  value: 'v0.1.8',
                   colors: colors,
                 ),
               ],

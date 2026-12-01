@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.1.8] — 2026-11-19
+## [0.1.8] — 2026-12-01
 
 ### Security
 - Safety gate: every tier 2+ tool call (shell, `run_python`, deletions, outgoing email/messages) now asks first. Shell commands run unasked only if they match a read-only allowlist with no chaining or redirection.
