@@ -232,26 +232,64 @@ jobs:
           retention-days: 1
 
   # ────────────────────────────────────────────────────────────────
-  # JOB 2 — Build Tauri app (embeds sidecar) & publish release
+  # JOB 2a — Decide which installers can be built
+  # A platform whose sidecar failed, or whose runner never started
+  # (macOS capacity outages), is left out with a warning instead of
+  # blocking every other platform's installer and the APK upload.
+  # ────────────────────────────────────────────────────────────────
+  plan-installers:
+    needs: build-backend
+    if: ${{ always() && needs.build-backend.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Download Built Sidecars
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: sidecar-*
+          path: sidecars
+
+      - name: Plan Installer Matrix
+        id: plan
+        shell: python
+        run: |
+          import json, os
+          targets = [
+              {"os": "windows-latest", "platform": "windows", "tauri-args": "--bundles nsis,msi"},
+              {"os": "macos-latest", "platform": "macos", "tauri-args": "--bundles dmg,app"},
+              {"os": "ubuntu-latest", "platform": "linux", "tauri-args": "--bundles deb"},
+          ]
+          def built(platform):
+              d = os.path.join("sidecars", f"sidecar-{platform}")
+              return os.path.isdir(d) and any(files for _, _, files in os.walk(d))
+          ready = [t for t in targets if built(t["platform"])]
+          for t in targets:
+              if t not in ready:
+                  print(f"::warning title=Installer skipped::No {t['platform']} sidecar was built "
+                        f"(backend job failed or its runner never started); the release will not include a {t['platform']} installer.")
+          if not ready:
+              raise SystemExit("::error::No backend sidecar was built for any platform.")
+          print("Building installers for: " + ", ".join(t["platform"] for t in ready))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("matrix=" + json.dumps(ready) + "\n")
+
+  # ────────────────────────────────────────────────────────────────
+  # JOB 2b — Build Tauri app (embeds sidecar) & publish release
   # ────────────────────────────────────────────────────────────────
   build-tauri:
-    needs: build-backend
+    needs: plan-installers
+    # always(): a failed backend leg upstream would otherwise skip this job
+    # even though plan-installers succeeded for the remaining platforms.
+    if: ${{ always() && needs.plan-installers.result == 'success' }}
     env:
       CI: true
       APPIMAGE_EXTRACT_AND_RUN: 1
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            platform: windows
-            tauri-args: '--bundles nsis,msi'
-          - os: macos-latest
-            platform: macos
-            tauri-args: '--bundles dmg,app'
-          - os: ubuntu-latest
-            platform: linux
-            tauri-args: '--bundles deb'
+        include: ${{ fromJSON(needs.plan-installers.outputs.matrix) }}
 
     runs-on: ${{ matrix.os }}
 
@@ -382,7 +420,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────
   publish-mobile-release:
     needs: [build-tauri, build-mobile]
-    if: success()
+    if: ${{ always() && needs.build-tauri.result == 'success' && needs.build-mobile.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Download APK Artifact
