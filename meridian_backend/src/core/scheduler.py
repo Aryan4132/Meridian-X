@@ -1,13 +1,13 @@
+import asyncio
 import logging
 import os
-import time
-import asyncio
-from datetime import datetime
-from apscheduler.schedulers.background import BackgroundScheduler
+
 from apscheduler.jobstores.sqlalchemy import SQLAlchemyJobStore
+from apscheduler.schedulers.background import BackgroundScheduler
 
 # Initialize directories
 from src.core.config import DB_DIR
+
 db_path = os.path.join(DB_DIR, "scheduler.db")
 
 # Define job store & defaults
@@ -89,11 +89,12 @@ def execute_scheduled_goal(goal: str, priority: str = "normal"):
 
     run_log_parts = []
     try:
-        from src.core.loop import run_react_agent_loop
+        import json
+
         # BUG-39 fix: import from database instead of api to avoid circular import
         # (api.py imports scheduler.py at startup; scheduler importing from api creates a cycle).
         from database import get_brain_model, get_ollama_client_host
-        import json
+        from src.core.loop import run_react_agent_loop
         
         brain_model = get_brain_model()
         ollama_host = get_ollama_client_host()
@@ -198,10 +199,17 @@ def start_scheduler():
         # ── Proactive Intelligence Jobs ──────────────────────────────────────
         try:
             from src.core.proactive import (
-                check_system_health, check_idle_time, check_followups,
-                check_active_window, check_battery_status, check_git_status,
-                check_circadian_reminders, check_network_status, check_pomodoro_timer,
-                check_continuous_work_ergonomics, check_proactive_commits
+                check_active_window,
+                check_battery_status,
+                check_circadian_reminders,
+                check_continuous_work_ergonomics,
+                check_followups,
+                check_git_status,
+                check_idle_time,
+                check_network_status,
+                check_pomodoro_timer,
+                check_proactive_commits,
+                check_system_health,
             )
             if not scheduler.get_job("proactive_health_job"):
                 scheduler.add_job(

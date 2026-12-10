@@ -5,10 +5,10 @@ Orchestrates automated wake/sleep routines, light sync, ambient soundscapes,
 and context-aware outfit recommendations for executive workflows.
 """
 
-import time
 import logging
-from typing import Dict, Any, List, Optional
-from dataclasses import dataclass, field
+import time
+from dataclasses import dataclass
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -26,16 +26,16 @@ class RitualConfig:
 class ButlerRitualEngine:
     """Manages high-tier executive morning and evening daily rituals."""
 
-    def __init__(self, config: Optional[RitualConfig] = None):
+    def __init__(self, config: RitualConfig | None = None):
         self.config = config or RitualConfig()
-        self._history: List[Dict[str, Any]] = []
+        self._history: list[dict[str, Any]] = []
 
     def execute_morning_ritual(
         self,
         user_name: str = "User",
-        weather_data: Optional[Dict[str, Any]] = None,
-        calendar_events: Optional[List[Dict[str, Any]]] = None
-    ) -> Dict[str, Any]:
+        weather_data: dict[str, Any] | None = None,
+        calendar_events: list[dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
         """Runs the morning wake-up ritual with lighting, soundscape, schedule, and outfit advice."""
         weather = weather_data or {"temp_c": 21, "condition": "Clear", "rain_prob": 0.1}
         events = calendar_events or []
@@ -64,9 +64,9 @@ class ButlerRitualEngine:
     def execute_evening_ritual(
         self,
         user_name: str = "User",
-        completed_tasks: Optional[List[str]] = None,
-        uncompleted_tasks: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        completed_tasks: list[str] | None = None,
+        uncompleted_tasks: list[str] | None = None
+    ) -> dict[str, Any]:
         """Runs evening wind-down ritual with warm lighting, sleep soundscape, and day recap."""
         completed = completed_tasks or []
         remaining = uncompleted_tasks or []
@@ -90,7 +90,7 @@ class ButlerRitualEngine:
         logger.info(f"[ButlerRitual] Executed evening ritual for {user_name}")
         return ritual_payload
 
-    def recommend_outfit(self, weather: Dict[str, Any], events: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def recommend_outfit(self, weather: dict[str, Any], events: list[dict[str, Any]]) -> dict[str, Any]:
         """Provides context-aware attire advice based on weather and meeting formality."""
         temp = weather.get("temp_c", 20)
         condition = weather.get("condition", "").lower()
@@ -122,15 +122,15 @@ class ButlerRitualEngine:
             "summary": summary
         }
 
-    def get_ritual_history(self, limit: int = 10) -> List[Dict[str, Any]]:
+    def get_ritual_history(self, limit: int = 10) -> list[dict[str, Any]]:
         return self._history[-limit:]
 
 # Global engine singleton
 butler_ritual_engine = ButlerRitualEngine()
 
-def run_morning_ritual(user_name: str = "User", weather: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def run_morning_ritual(user_name: str = "User", weather: dict[str, Any] | None = None) -> dict[str, Any]:
     return butler_ritual_engine.execute_morning_ritual(user_name=user_name, weather_data=weather)
 
-def run_evening_ritual(user_name: str = "User") -> Dict[str, Any]:
+def run_evening_ritual(user_name: str = "User") -> dict[str, Any]:
     return butler_ritual_engine.execute_evening_ritual(user_name=user_name)
 

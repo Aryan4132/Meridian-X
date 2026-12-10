@@ -5,7 +5,6 @@ actionable diagnostics identifying the main issue, root cause, and suggested fix
 """
 
 import re
-from typing import Dict, Any, Optional
 
 ERROR_PATTERNS = [
     {
@@ -60,7 +59,7 @@ ERROR_PATTERNS = [
 ]
 
 
-def diagnose_error_root_cause(raw_error: str) -> Dict[str, str]:
+def diagnose_error_root_cause(raw_error: str) -> dict[str, str]:
     """Inspects raw error text and returns structured root cause diagnosis."""
     if not raw_error or not raw_error.strip():
         return {
@@ -97,7 +96,7 @@ def diagnose_error_root_cause(raw_error: str) -> Dict[str, str]:
     }
 
 
-def format_explainable_error_markdown(raw_error: str, tool_name: Optional[str] = None) -> str:
+def format_explainable_error_markdown(raw_error: str, tool_name: str | None = None) -> str:
     """Formats raw error text into an actionable, user-friendly markdown diagnostic block."""
     diag = diagnose_error_root_cause(raw_error)
 

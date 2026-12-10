@@ -1,32 +1,28 @@
-import os
 import ast
 import json
+import os
 import subprocess
-from typing import Optional, List, Dict, Any
+from typing import Any
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from database import (
-    get_sqlite_conn,
-    get_user_profile,
-    get_ollama_client_host,
-    add_to_task_log
-)
-from src.core.dev_automation import dev_automation_engine, FormatCodeRequest, RunTestsRequest, BuildProjectRequest
+from database import add_to_task_log, get_ollama_client_host, get_sqlite_conn, get_user_profile
 from src.core.agent_status_stream import agent_status_stream_manager
-from src.core.deep_project_context import DeepProjectContextEngine
-from src.core.workspace_orchestrator import WorkspaceOrchestrator
-from src.core.self_evolving_tooling import SelfEvolvingToolingManager
-from src.core.explain_code_engine import ExplainCodeEngine
-from src.core.experiment_runner import ExperimentRunner
-from src.core.silent_workflow_guardian import SilentWorkflowGuardian
-from src.core.what_broke_detective import WhatBrokeDetective
 from src.core.boilerplate_genie import BoilerplateGenie
 from src.core.commit_whisperer import CommitWhisperer
+from src.core.deep_project_context import DeepProjectContextEngine
+from src.core.dev_automation import BuildProjectRequest, FormatCodeRequest, RunTestsRequest, dev_automation_engine
+from src.core.experiment_runner import ExperimentRunner
+from src.core.explain_code_engine import ExplainCodeEngine
+from src.core.self_evolving_tooling import SelfEvolvingToolingManager
+from src.core.silent_workflow_guardian import SilentWorkflowGuardian
+from src.core.what_broke_detective import WhatBrokeDetective
+from src.core.workspace_orchestrator import WorkspaceOrchestrator
 
 router = APIRouter(tags=["automation"])
 
-WORKSPACE_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+WORKSPACE_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 deep_context_engine = DeepProjectContextEngine(WORKSPACE_ROOT)
 workspace_orchestrator = WorkspaceOrchestrator(WORKSPACE_ROOT)
 self_evolving_manager = SelfEvolvingToolingManager(os.path.join(WORKSPACE_ROOT, "meridian_backend", "src", "tools"))
@@ -39,7 +35,7 @@ commit_whisperer = CommitWhisperer(WORKSPACE_ROOT)
 
 class SandboxRequest(BaseModel):
     code: str
-    timeout: Optional[float] = 10.0
+    timeout: float | None = 10.0
 
 class PaperCoderRequest(BaseModel):
     paper_input: str
@@ -67,10 +63,10 @@ class ExplainSymbolPayload(BaseModel):
 class ExperimentPayload(BaseModel):
     endpoint: str
     method: str = "GET"
-    headers: Optional[Dict[str, str]] = None
-    payload: Optional[Dict[str, Any]] = None
+    headers: dict[str, str] | None = None
+    payload: dict[str, Any] | None = None
     expected_status: int = 200
-    expected_schema_keys: Optional[List[str]] = None
+    expected_schema_keys: list[str] | None = None
 
 class GuardianInspectPayload(BaseModel):
     file_path: str
@@ -86,11 +82,11 @@ class BoilerplateGeniePayload(BaseModel):
 class EmitActivityPayload(BaseModel):
     status: str = "idle"
     message: str
-    tool: Optional[str] = None
-    subagent: Optional[str] = None
-    task: Optional[str] = None
-    details: Dict[str, Any] = {}
-    progress: Optional[float] = None
+    tool: str | None = None
+    subagent: str | None = None
+    task: str | None = None
+    details: dict[str, Any] = {}
+    progress: float | None = None
 
 @router.get("/api/developer/stats")
 def get_developer_stats():
@@ -213,16 +209,16 @@ def sandbox_run(request: SandboxRequest):
         }
 
 @router.get("/api/codegraph/symbols")
-async def get_codegraph_symbols_api(query: str = "", workspace_dir: Optional[str] = None):
+async def get_codegraph_symbols_api(query: str = "", workspace_dir: str | None = None):
     """DEV-05: AST Codebase Symbol Search."""
     from src.core.code_graph import search_codebase_symbols
     results = search_codebase_symbols(query, workspace_dir=workspace_dir)
     return {"status": "success", "count": len(results), "symbols": results}
 
 @router.get("/api/codegraph/trace")
-async def get_codegraph_trace_api(symbol_name: str, trace_type: str = "callers", workspace_dir: Optional[str] = None):
+async def get_codegraph_trace_api(symbol_name: str, trace_type: str = "callers", workspace_dir: str | None = None):
     """DEV-05: AST Caller/Callee Tracing."""
-    from src.core.code_graph import trace_symbol_callers, trace_symbol_callees
+    from src.core.code_graph import trace_symbol_callees, trace_symbol_callers
     if trace_type == "callees":
         traces = trace_symbol_callees(symbol_name, workspace_dir=workspace_dir)
     else:
@@ -230,7 +226,7 @@ async def get_codegraph_trace_api(symbol_name: str, trace_type: str = "callers",
     return {"status": "success", "symbol_name": symbol_name, "trace_type": trace_type, "count": len(traces), "traces": traces}
 
 @router.get("/api/codegraph/impact")
-async def get_codegraph_impact_api(target: str, workspace_dir: Optional[str] = None):
+async def get_codegraph_impact_api(target: str, workspace_dir: str | None = None):
     """DEV-05: Instant Change Impact Analysis."""
     from src.core.code_graph import analyze_change_impact
     impact = analyze_change_impact(target, workspace_dir=workspace_dir)
@@ -368,14 +364,14 @@ async def inspect_commit_status():
 
 # Day 19 & 20 Executive Butler & Cross-Device Endpoints
 class RitualRequest(BaseModel):
-    user_name: Optional[str] = "User"
+    user_name: str | None = "User"
 
 class FormalityRequest(BaseModel):
     formality: float
 
 class HandoffRequest(BaseModel):
     goal: str
-    target_device: Optional[str] = "mobile"
+    target_device: str | None = "mobile"
 
 @router.post("/api/butler/morning-ritual")
 async def api_morning_ritual(payload: RitualRequest):

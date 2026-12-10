@@ -3,11 +3,10 @@ papercoder.py — DEV-04 Paper2Code (PaperCoder) Integration
 3-stage paper-to-repository multi-agent generator converting arXiv papers/PDFs into runnable code repos.
 """
 
+import json
 import os
 import re
-import json
-import time
-from typing import Dict, Any, List, Optional
+from typing import Any
 
 
 class PaperCoderEngine:
@@ -18,11 +17,11 @@ class PaperCoderEngine:
     Stage 3: Repository Code Generation (Writes runnable Python code files)
     """
 
-    def __init__(self, output_base_dir: Optional[str] = None):
+    def __init__(self, output_base_dir: str | None = None):
         from src.core.history_manager import find_workspace_root
         self.output_base_dir = output_base_dir or find_workspace_root()
 
-    def parse_paper_spec(self, paper_input: str) -> Dict[str, Any]:
+    def parse_paper_spec(self, paper_input: str) -> dict[str, Any]:
         """
         Stage 1: Extracts technical specification, algorithms, and modules from paper text or URL.
         """
@@ -50,7 +49,7 @@ class PaperCoderEngine:
             "modules": modules
         }
 
-    def design_architecture(self, paper_spec: Dict[str, Any]) -> Dict[str, Any]:
+    def design_architecture(self, paper_spec: dict[str, Any]) -> dict[str, Any]:
         """
         Stage 2: Designs multi-file repository structure, class signatures, and interface definitions.
         """
@@ -89,7 +88,7 @@ class PaperCoderEngine:
             "files_plan": files_plan
         }
 
-    def generate_repository(self, arch_plan: Dict[str, Any]) -> Dict[str, Any]:
+    def generate_repository(self, arch_plan: dict[str, Any]) -> dict[str, Any]:
         """
         Stage 3: Generates fully functional runnable Python code files into the output repository folder.
         """
@@ -212,7 +211,7 @@ python trainer.py
             "message": f"Successfully generated 3-stage runnable paper codebase in {repo_dir}"
         }
 
-    def run_full_pipeline(self, paper_input: str) -> Dict[str, Any]:
+    def run_full_pipeline(self, paper_input: str) -> dict[str, Any]:
         """Runs all 3 stages sequentially to generate a complete codebase."""
         spec = self.parse_paper_spec(paper_input)
         arch = self.design_architecture(spec)

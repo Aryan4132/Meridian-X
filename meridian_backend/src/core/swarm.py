@@ -4,13 +4,10 @@ Spawns specialized concurrent subagents (researcher, auditor, browser, planner)
 to work in parallel on complex multi-part goals and synthesizes their findings.
 """
 
-import os
 import asyncio
-import json
+import os
 import time
-from typing import Dict, Any, List, Optional, Tuple
-from src.core.loop_stream import format_sse_event
-
+from typing import Any
 
 # Role-specific system prompts and tool restrictions
 SWARM_ROLE_PROMPTS = {
@@ -53,7 +50,7 @@ SWARM_ROLE_MODELS = {
 }
 
 
-def resolve_role_model_and_provider(role: str, custom_model: Optional[str] = None) -> Tuple[str, str, str]:
+def resolve_role_model_and_provider(role: str, custom_model: str | None = None) -> tuple[str, str, str]:
     """
     Resolves specialized model, provider, and model_source for a subagent role.
     Returns: (model_name, provider, model_source)
@@ -61,7 +58,6 @@ def resolve_role_model_and_provider(role: str, custom_model: Optional[str] = Non
     role = role.lower()
     model = custom_model or SWARM_ROLE_MODELS.get(role, "llama3.2")
 
-    from src.core.llm_auth import get_api_key
 
     mod_lower = model.lower()
     if "/" in mod_lower:
@@ -94,7 +90,7 @@ def resolve_role_model_and_provider(role: str, custom_model: Optional[str] = Non
 class SwarmAgent:
     """Represents an autonomous specialized subagent in the swarm."""
 
-    def __init__(self, role: str, name: Optional[str] = None, model: Optional[str] = None):
+    def __init__(self, role: str, name: str | None = None, model: str | None = None):
         from datetime import datetime
         current_date_str = datetime.now().strftime("%Y-%m-%d")
         self.role = role.lower()
@@ -117,7 +113,7 @@ class SwarmAgent:
         )
         self.allowed_tools = SWARM_ROLE_TOOLS.get(self.role, [])
 
-    async def execute(self, goal: str, session_id: str = "default") -> Dict[str, Any]:
+    async def execute(self, goal: str, session_id: str = "default") -> dict[str, Any]:
         """
         #1 FIX: Executes the subagent task via the real agent loop.
         Invokes run_react_agent_loop(is_worker=True) with role model binding.
@@ -126,8 +122,8 @@ class SwarmAgent:
         print(f"[Swarm Engine] Starting subagent '{self.name}' (Role: {self.role}, Model: {self.model or 'default'}, Provider: {self.provider})...")
 
         try:
-            from src.core.loop import run_react_agent_loop
             from database import get_brain_model, get_model_source, get_ollama_client_host
+            from src.core.loop import run_react_agent_loop
 
             brain_model = self.model or get_brain_model()
             model_source = self.model_source or get_model_source()
@@ -194,9 +190,9 @@ class SwarmOrchestrator:
     async def run_swarm(
         self,
         goal: str,
-        subagent_roles: Optional[List[str]] = None,
+        subagent_roles: list[str] | None = None,
         session_id: str = "default"
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Spawns subagents concurrently via asyncio.gather(), collects results,
         and produces a synthesized master report.
@@ -238,7 +234,7 @@ class SwarmOrchestrator:
             "timestamp": time.time()
         }
 
-    def _synthesize_swarm_report(self, goal: str, results: List[Dict[str, Any]]) -> str:
+    def _synthesize_swarm_report(self, goal: str, results: list[dict[str, Any]]) -> str:
         """Combines findings from all subagents into a unified cohesive report."""
         report_lines = [
             "# [Swarm] Multi-Agent Execution Synthesis Report",
@@ -273,12 +269,12 @@ class AutonomousBugFixer:
     Runs test suites, parses test failures, manages git branching, applies/verifies fixes, and auto-commits.
     """
 
-    def __init__(self, workspace_root: Optional[str] = None):
+    def __init__(self, workspace_root: str | None = None):
         self.workspace_root = workspace_root or os.path.abspath(
             os.path.join(os.path.dirname(__file__), "..", "..")
         )
 
-    def parse_pytest_output(self, output_text: str) -> Dict[str, Any]:
+    def parse_pytest_output(self, output_text: str) -> dict[str, Any]:
         """Parses stdout/stderr from pytest into structured test result metrics and failure list."""
         import re
 
@@ -298,7 +294,7 @@ class AutonomousBugFixer:
 
         total = passed + failed
 
-        current_failure: Optional[Dict[str, Any]] = None
+        current_failure: dict[str, Any] | None = None
         in_failure_section = False
 
         for line in lines:
@@ -355,7 +351,7 @@ class AutonomousBugFixer:
             "raw_output": output_text[-2000:] if len(output_text) > 2000 else output_text
         }
 
-    async def run_test_suite(self, target_path: Optional[str] = None) -> Dict[str, Any]:
+    async def run_test_suite(self, target_path: str | None = None) -> dict[str, Any]:
         """Runs pytest asynchronously and returns structured analysis."""
         import sys
 
@@ -393,7 +389,7 @@ class AutonomousBugFixer:
                 "exit_code": -1
             }
 
-    async def create_git_branch(self, branch_name: Optional[str] = None) -> Dict[str, Any]:
+    async def create_git_branch(self, branch_name: str | None = None) -> dict[str, Any]:
         """Creates an isolated git branch for fix work."""
         if not branch_name:
             branch_name = f"auto-fix/bug-{int(time.time())}"
@@ -423,7 +419,7 @@ class AutonomousBugFixer:
                 "exit_code": -1
             }
 
-    async def commit_verified_fix(self, commit_message: str) -> Dict[str, Any]:
+    async def commit_verified_fix(self, commit_message: str) -> dict[str, Any]:
         """Stages all changes and creates a git commit."""
         try:
             add_proc = await asyncio.create_subprocess_exec(
@@ -457,12 +453,12 @@ class AutonomousBugFixer:
                 "exit_code": -1
             }
 
-    async def verify_fix(self, target_path: Optional[str] = None) -> bool:
+    async def verify_fix(self, target_path: str | None = None) -> bool:
         """Re-runs test suite to verify 0 remaining failures."""
         test_results = await self.run_test_suite(target_path=target_path)
         return test_results.get("failed", 0) == 0 and test_results.get("exit_code", -1) == 0
 
-    async def auto_fix_pipeline(self, target_path: Optional[str] = None) -> Dict[str, Any]:
+    async def auto_fix_pipeline(self, target_path: str | None = None) -> dict[str, Any]:
         """Runs test suite, identifies failures, branches, verifies, and auto-commits."""
         initial_results = await self.run_test_suite(target_path=target_path)
 

@@ -1,11 +1,10 @@
+import logging
 import os
-import tempfile
+import queue
 import random
 import re
-import queue
+import tempfile
 import threading
-import logging
-from typing import Optional, List
 
 logger = logging.getLogger("meridian_tts")
 
@@ -66,7 +65,7 @@ def get_adaptive_voice_params(mascot_state: str = "default") -> dict:
         
     return params
 
-def load_custom_voice_persona(persona_name: str, voice_model_path: Optional[str] = None) -> dict:
+def load_custom_voice_persona(persona_name: str, voice_model_path: str | None = None) -> dict:
     """Loads custom voice model clone signatures (Piper/Coqui/Bark) (AST-09)."""
     persona = {
         "name": persona_name,
@@ -86,7 +85,7 @@ class StreamingTTSBuffer:
         self.min_words_first_chunk = min_words_first_chunk
         self.max_words_clause = max_words_clause
 
-    def feed_token(self, token: str) -> List[str]:
+    def feed_token(self, token: str) -> list[str]:
         self.buffer += token
         chunks = []
         
@@ -123,12 +122,12 @@ class StreamingTTSBuffer:
                     break
         return chunks
 
-    def flush(self) -> List[str]:
+    def flush(self) -> list[str]:
         text = self.buffer.strip()
         self.buffer = ""
         return [text] if text else []
 
-def split_text_for_tts(text: str, max_words_tier3: int = 15) -> List[str]:
+def split_text_for_tts(text: str, max_words_tier3: int = 15) -> list[str]:
     """Split text into smaller chunks optimized for low-latency TTS synthesis.
     
     Tier 1: Splits by major punctuation (. ! ?)
@@ -185,7 +184,7 @@ def split_text_for_tts(text: str, max_words_tier3: int = 15) -> List[str]:
             
     return [c for c in final_chunks if c]
 
-def speak_text(text: str, voice_name: Optional[str] = None) -> str:
+def speak_text(text: str, voice_name: str | None = None) -> str:
     """Synthesize text into speech using Supertonic ONNX and play it locally on host audio outputs.
     
     This uses a background thread to synthesize text chunks in parallel while the main thread
@@ -200,9 +199,9 @@ def speak_text(text: str, voice_name: Optional[str] = None) -> str:
         if not voice_name:
             voice_name = "M1"
     try:
-        from supertonic import TTS
         import sounddevice as sd
         import soundfile as sf
+        from supertonic import TTS
         
         # 1. Initialize or retrieve the cached TTS engine
         engine = get_tts_engine()

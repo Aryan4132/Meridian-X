@@ -2,9 +2,10 @@
 vision_gesture.py — Vision Motion & Hand Gesture Control Sentinel (PL-29)
 """
 
-import time
 import logging
-from typing import Dict, Any, List, Optional, Callable
+import time
+from collections.abc import Callable
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -14,10 +15,10 @@ class VisionGestureSentinel:
     """Classifies hand gestures and tracks desk motion using MediaPipe / OpenCV."""
 
     def __init__(self):
-        self._gesture_history: List[Dict[str, Any]] = []
-        self._action_callbacks: Dict[str, List[Callable]] = {}
+        self._gesture_history: list[dict[str, Any]] = []
+        self._action_callbacks: dict[str, list[Callable]] = {}
 
-    def process_gesture_frame(self, landmark_data: Optional[Dict[str, Any]] = None, mock_gesture: Optional[str] = None) -> Dict[str, Any]:
+    def process_gesture_frame(self, landmark_data: dict[str, Any] | None = None, mock_gesture: str | None = None) -> dict[str, Any]:
         gesture = "none"
         confidence = 0.0
 
@@ -68,14 +69,14 @@ class VisionGestureSentinel:
         }
         return mapping.get(gesture, "no_op")
 
-    def get_recent_gestures(self, limit: int = 10) -> List[Dict[str, Any]]:
+    def get_recent_gestures(self, limit: int = 10) -> list[dict[str, Any]]:
         return self._gesture_history[-limit:]
 
 # Global singleton instance
 _gesture_sentinel = VisionGestureSentinel()
 
-def process_gesture_frame(landmark_data: Optional[Dict[str, Any]] = None, mock_gesture: Optional[str] = None) -> Dict[str, Any]:
+def process_gesture_frame(landmark_data: dict[str, Any] | None = None, mock_gesture: str | None = None) -> dict[str, Any]:
     return _gesture_sentinel.process_gesture_frame(landmark_data, mock_gesture)
 
-def get_recent_gestures(limit: int = 10) -> List[Dict[str, Any]]:
+def get_recent_gestures(limit: int = 10) -> list[dict[str, Any]]:
     return _gesture_sentinel.get_recent_gestures(limit)

@@ -1,10 +1,11 @@
-import logging
-import os
-import json
-import uuid
 import hashlib
 import hmac as hmac_mod
-from typing import Optional, List, Dict, Any
+import json
+import logging
+import os
+import uuid
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
@@ -26,7 +27,7 @@ class WinSchedulerDeleteRequest(BaseModel):
 
 class WatchLogRequest(BaseModel):
     path: str
-    patterns: List[str]
+    patterns: list[str]
     on_match_goal: str
 
 class UnwatchLogRequest(BaseModel):
@@ -39,20 +40,20 @@ class ProposeHealRequest(BaseModel):
 class ApplyHealRequest(BaseModel):
     file_path: str
     proposed_code: str
-    secret_to_env: Optional[str] = None
-    checkpoint_id: Optional[str] = None
+    secret_to_env: str | None = None
+    checkpoint_id: str | None = None
 
 class WorkflowCreateRequest(BaseModel):
     name: str
-    nodes: List[Dict[str, Any]]
-    edges: List[Dict[str, Any]]
-    active: Optional[bool] = True
+    nodes: list[dict[str, Any]]
+    edges: list[dict[str, Any]]
+    active: bool | None = True
 
 class AIWorkflowRequest(BaseModel):
     goal: str
 
 @router.get("/api/scheduler/runs")
-def scheduler_runs(limit: Optional[int] = 20):
+def scheduler_runs(limit: int | None = 20):
     try:
         from database import get_background_runs
         runs = get_background_runs(limit=limit or 20)
@@ -63,7 +64,7 @@ def scheduler_runs(limit: Optional[int] = 20):
 @router.post("/api/scheduler/create")
 def api_scheduler_create(request: CreateSchedulerJob):
     try:
-        from src.core.scheduler import scheduler, execute_scheduled_goal
+        from src.core.scheduler import execute_scheduled_goal, scheduler
         job_id = f"user_job_{uuid.uuid4().hex[:8]}"
         scheduler.add_job(
             execute_scheduled_goal,
@@ -149,11 +150,12 @@ def propose_heal(request: ProposeHealRequest):
         if not os.path.exists(abs_path):
             raise HTTPException(status_code=404, detail=f"File not found: {request.file_path}")
         
-        with open(abs_path, "r", encoding="utf-8", errors="ignore") as f:
+        with open(abs_path, encoding="utf-8", errors="ignore") as f:
             original_code = f.read()
 
         import ollama
-        from database import get_ollama_client_host, get_brain_model
+
+        from database import get_brain_model, get_ollama_client_host
         ollama_host = get_ollama_client_host()
         client = ollama.Client(host=ollama_host)
         model = get_brain_model()
@@ -251,7 +253,7 @@ async def create_workflow_api(payload: WorkflowCreateRequest):
     return {"status": "success", "workflow": wf}
 
 @router.post("/api/workflows/{workflow_id}/execute")
-async def execute_workflow_api(workflow_id: str, trigger_payload: Optional[Dict[str, Any]] = None):
+async def execute_workflow_api(workflow_id: str, trigger_payload: dict[str, Any] | None = None):
     """WKF-01: Triggers manual execution of a workflow DAG graph."""
     from src.core.workflow_engine import execute_workflow
     res = execute_workflow(workflow_id, trigger_payload or {})

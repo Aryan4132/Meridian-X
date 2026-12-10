@@ -4,16 +4,16 @@ Monitors condition rules (CPU, disk, active window, time) and executes automated
 """
 
 import time
-from typing import Dict, Any, List, Callable, Optional
+from typing import Any
 
 
 class WorkflowTriggerEngine:
     """Manages user-defined background condition triggers and action rules."""
 
     def __init__(self):
-        self.rules: List[Dict[str, Any]] = []
+        self.rules: list[dict[str, Any]] = []
 
-    def register_rule(self, name: str, condition_type: str, threshold: Any, action_command: str) -> Dict[str, Any]:
+    def register_rule(self, name: str, condition_type: str, threshold: Any, action_command: str) -> dict[str, Any]:
         """Registers an event-action automation rule."""
         rule = {
             "id": f"rule_{len(self.rules) + 1}",
@@ -27,7 +27,7 @@ class WorkflowTriggerEngine:
         print(f"[Trigger Engine] Registered workflow rule '{name}' ({condition_type} > {threshold})")
         return rule
 
-    def evaluate_rules(self, current_metrics: Dict[str, Any]) -> List[Dict[str, Any]]:
+    def evaluate_rules(self, current_metrics: dict[str, Any]) -> list[dict[str, Any]]:
         """Evaluates registered rules against current system metrics and triggers matching actions."""
         triggered = []
         for rule in self.rules:

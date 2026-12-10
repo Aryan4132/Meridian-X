@@ -1,9 +1,9 @@
 import logging
 import os
-import time
 import threading
+import time
+
 import httpx
-from typing import Optional, Dict
 
 TELEGRAM_ACTIVE = False
 _thread = None
@@ -12,7 +12,7 @@ _thread = None
 # Per-user token bucket rate limiter: max 5 messages per 60 seconds per user
 # ---------------------------------------------------------------------------
 _rate_lock = threading.Lock()
-_rate_buckets: Dict[int, Dict] = {}  # {chat_id: {tokens, last_refill}}
+_rate_buckets: dict[int, dict] = {}  # {chat_id: {tokens, last_refill}}
 _RATE_LIMIT = 5        # max messages per window
 _RATE_WINDOW = 60.0    # seconds
 
@@ -309,8 +309,9 @@ def _poll_loop():
                     
                     # Call local agent loop asynchronously
                     import asyncio
+
+                    from database import get_ollama_client_host, get_user_profile
                     from src.core.loop import run_react_agent_loop
-                    from database import get_user_profile, get_ollama_client_host
 
                     provider = get_user_profile("meridian_provider") or os.environ.get("MERIDIAN_PROVIDER") or "ollama"
                     model = (
@@ -329,15 +330,22 @@ def _poll_loop():
                     loop = asyncio.new_event_loop()
                     reply_parts = []
 
-                    async def _run():
+                    async def _run(
+                        _prompt=prompt_text,
+                        _model=model,
+                        _host=ollama_host,
+                        _source=model_source,
+                        _provider=provider,
+                        _parts=reply_parts,
+                    ):
                         async for event in run_react_agent_loop(
-                            prompt_text, model, ollama_host,
-                            model_source=model_source, api_provider=provider,
+                            _prompt, _model, _host,
+                            model_source=_source, api_provider=_provider,
                         ):
                             if event.startswith("event: text\n"):
                                 for line in event.splitlines():
                                     if line.startswith("data: "):
-                                        reply_parts.append(line[6:])
+                                        _parts.append(line[6:])
                     try:
                         loop.run_until_complete(_run())
                     finally:

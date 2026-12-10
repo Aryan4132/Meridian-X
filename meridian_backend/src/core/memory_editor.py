@@ -3,9 +3,10 @@ memory_editor.py — Agent Memory Management & Editing Engine (TRUST-01)
 Provides structured access, search, modification, deletion ("forgetting"), and JSON export of agent memories.
 """
 
-import time
 import json
-from typing import Dict, Any, List, Optional
+import time
+from typing import Any
+
 import database
 from src.core.temporal_memory import TemporalMemoryGraph
 
@@ -13,12 +14,12 @@ from src.core.temporal_memory import TemporalMemoryGraph
 class MemoryEditor:
     """Core memory engine allowing users to view, search, edit, forget, and export agent memories."""
 
-    def __init__(self, temporal_graph: Optional[TemporalMemoryGraph] = None):
+    def __init__(self, temporal_graph: TemporalMemoryGraph | None = None):
         self.temporal_graph = temporal_graph or TemporalMemoryGraph()
 
-    def get_all_memories(self, query: Optional[str] = None, category: Optional[str] = None) -> List[Dict[str, Any]]:
+    def get_all_memories(self, query: str | None = None, category: str | None = None) -> list[dict[str, Any]]:
         """Returns all aggregated memory items (preferences, facts, temporal nodes, journals) matching optional filter."""
-        memories: List[Dict[str, Any]] = []
+        memories: list[dict[str, Any]] = []
 
         # 1. User Preferences from database
         try:
@@ -159,7 +160,7 @@ class MemoryEditor:
 
         return deleted_count
 
-    def export_memory_json(self) -> Dict[str, Any]:
+    def export_memory_json(self) -> dict[str, Any]:
         """Exports complete agent memory state as a structured JSON object."""
         return {
             "version": "1.0",

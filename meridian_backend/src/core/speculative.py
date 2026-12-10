@@ -1,14 +1,13 @@
-import logging
-import re
-import json
 import asyncio
+import json
+import logging
 import os
-from typing import Dict, Any
+from typing import Any
 
 # Speculative cache to keep track of already preheated contexts
 _preheated_cache = set()
 
-def try_parse_partial_json(partial_str: str) -> Dict[str, Any]:
+def try_parse_partial_json(partial_str: str) -> dict[str, Any]:
     """Attempts to parse a partially completed JSON string by balancing brackets."""
     partial_str = partial_str.strip()
     if not partial_str:

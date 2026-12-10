@@ -1,7 +1,10 @@
-import os
-import unittest
-import sys
 import asyncio
+import importlib
+import os
+import shutil
+import sys
+import tempfile
+import unittest
 from unittest.mock import patch, MagicMock, AsyncMock
 
 # Add meridian_backend directory to Python path
@@ -10,15 +13,20 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 class TestLLMProvider(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Prevent test db pollution
-        os.environ["MERIDIAN_DATA_DIR"] = os.path.abspath("test_llm_provider_dir")
+        cls._orig_data_dir = os.environ.get("MERIDIAN_DATA_DIR")
+        cls._test_dir = tempfile.mkdtemp(prefix="meridian_test_llm_")
+        os.environ["MERIDIAN_DATA_DIR"] = cls._test_dir
 
     @classmethod
     def tearDownClass(cls):
-        import shutil
-        test_dir = os.path.abspath("test_llm_provider_dir")
-        if os.path.exists(test_dir):
-            shutil.rmtree(test_dir)
+        if os.path.exists(cls._test_dir):
+            shutil.rmtree(cls._test_dir, ignore_errors=True)
+        if cls._orig_data_dir is not None:
+            os.environ["MERIDIAN_DATA_DIR"] = cls._orig_data_dir
+        elif "MERIDIAN_DATA_DIR" in os.environ:
+            del os.environ["MERIDIAN_DATA_DIR"]
+        if "src.core.config" in sys.modules:
+            importlib.reload(sys.modules["src.core.config"])
 
     def run_async(self, coro):
         loop = asyncio.new_event_loop()

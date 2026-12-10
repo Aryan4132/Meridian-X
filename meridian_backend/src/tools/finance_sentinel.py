@@ -3,9 +3,7 @@ Real-Time Financial News & Stock Sentinel (FIN-03)
 Financial news sentiment classifier and stock trend analysis sentinel.
 """
 
-import os
-import json
-from typing import Dict, Any, List
+
 
 def analyze_stock_sentiment(ticker: str, headline: str = "") -> str:
     """

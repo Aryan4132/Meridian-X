@@ -3,11 +3,13 @@ import os
 import platform
 import subprocess
 import time
+
 import ollama
-from typing import List, Dict, Any, Optional
+
 from src.core.audit_logger import log_sensitive_action
+
 try:
-    from database import get_ollama_client_host, get_mongo_db
+    from database import get_mongo_db, get_ollama_client_host
 except ImportError:
     def get_ollama_client_host():
         return "http://localhost:11434"
@@ -80,7 +82,7 @@ def validate_shell_ast_denylist(command: str) -> tuple[bool, str]:
         
     return False, ""
 
-def nl_run(natural_language: str = "", command: Optional[str] = None, **kwargs) -> str:
+def nl_run(natural_language: str = "", command: str | None = None, **kwargs) -> str:
     """Translate a natural language command and execute it on the host OS after verifying safety checks."""
     nl_input = natural_language or command or kwargs.get("cmd") or ""
     if not nl_input:
@@ -119,7 +121,7 @@ def nl_run(natural_language: str = "", command: Optional[str] = None, **kwargs) 
         sys_os = platform.system()
         # Run shell command dynamically based on OS platform
         if sys_os == "Windows":
-            cmd_args: List[str] = ["powershell", "-Command", exec_command]
+            cmd_args: list[str] = ["powershell", "-Command", exec_command]
         else:
             cmd_args = ["/bin/sh", "-c", exec_command]
 
@@ -148,7 +150,8 @@ def nl_run(natural_language: str = "", command: Optional[str] = None, **kwargs) 
             fix_command = ""
             try:
                 import ollama
-                from database import get_ollama_client_host, get_brain_model
+
+                from database import get_brain_model, get_ollama_client_host
                 client = ollama.Client(host=get_ollama_client_host())
                 model = get_brain_model()
                 
@@ -225,9 +228,9 @@ def shell_history(n: int = 10) -> str:
 
 def monitor_process(command: str, duration_seconds: float = 5.0) -> str:
     """Executes a command and monitors its stdout/stderr in real-time for a specific duration, returning the output."""
+    import platform
     import subprocess
     import time
-    import platform
     
     print(f"[Process Monitor] Running command: {command} for {duration_seconds}s...")
     try:

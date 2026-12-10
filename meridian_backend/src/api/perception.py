@@ -1,10 +1,10 @@
+import base64
 import logging
 import os
-import subprocess
-import webbrowser
 import tempfile
-import base64
-from typing import Optional, Dict, Any
+import webbrowser
+from typing import Any
+
 from fastapi import APIRouter
 from pydantic import BaseModel
 
@@ -12,42 +12,42 @@ router = APIRouter(tags=["perception"])
 
 class PolyglotRequest(BaseModel):
     transcript: str
-    target_lang: Optional[str] = "en"
-    code_target: Optional[str] = "python"
+    target_lang: str | None = "en"
+    code_target: str | None = "python"
 
 class OpenUrlRequest(BaseModel):
     url: str
 
 class TelephonyCallRequest(BaseModel):
-    to_number: Optional[str] = "+18005550199"
-    objective: Optional[str] = "Assistant call"
+    to_number: str | None = "+18005550199"
+    objective: str | None = "Assistant call"
 
 class CrmContactRequest(BaseModel):
-    name: Optional[str] = "New Contact"
-    relationship: Optional[str] = "Friend"
-    birthday: Optional[str] = None
-    notes: Optional[str] = ""
+    name: str | None = "New Contact"
+    relationship: str | None = "Friend"
+    birthday: str | None = None
+    notes: str | None = ""
 
 class SosTriggerRequest(BaseModel):
-    trigger_phrase: Optional[str] = "emergency help"
-    contacts: Optional[Any] = None
+    trigger_phrase: str | None = "emergency help"
+    contacts: Any | None = None
 
 class TerminalCrashRequest(BaseModel):
     command: str
-    exit_code: Optional[int] = 1
-    stderr: Optional[str] = ""
+    exit_code: int | None = 1
+    stderr: str | None = ""
 
 class ErrorSenseRequest(BaseModel):
-    app_name: Optional[str] = "Application"
-    error_type: Optional[str] = "Error"
+    app_name: str | None = "Application"
+    error_type: str | None = "Error"
     error_text: str
-    suggested_fix: Optional[str] = None
+    suggested_fix: str | None = None
 
 @router.post("/api/vision/screenshot")
 def api_vision_screenshot():
     temp_path = None
     try:
-        from src.tools.desktop import screenshot, ocr_screen
+        from src.tools.desktop import ocr_screen, screenshot
         with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf:
             temp_path = tf.name
 
@@ -79,7 +79,7 @@ def api_vision_screenshot():
 @router.get("/api/browser/frame")
 def api_browser_get_frame():
     """Returns the most recent live base64 viewport frame of the autonomous browser."""
-    from src.tools.web_browser import get_latest_browser_frame, _page_alive
+    from src.tools.web_browser import _page_alive, get_latest_browser_frame
     frame = get_latest_browser_frame()
     return {
         "status": "success",
@@ -116,7 +116,7 @@ def api_perception_error_sense(req: ErrorSenseRequest):
         return {"status": "error", "message": str(e)}
 
 @router.get("/api/perception/screen")
-async def api_perception_screen(prompt: Optional[str] = None):
+async def api_perception_screen(prompt: str | None = None):
     """PL-06: Multimodal screen capture & analysis endpoint."""
     from src.core.vision import analyze_screen_multimodal
     if prompt:
@@ -136,14 +136,14 @@ def api_perception_presence():
     return get_presence_state()
 
 @router.post("/api/perception/presence/register")
-def api_perception_presence_register(req: Dict[str, Any]):
+def api_perception_presence_register(req: dict[str, Any]):
     """PL-01: Register user face embedding."""
     from src.core.vision_face import register_user_face
     user_id = req.get("user_id", "owner")
     return register_user_face(user_id=user_id)
 
 @router.get("/api/perception/ambient")
-def api_perception_ambient(limit: Optional[int] = 10):
+def api_perception_ambient(limit: int | None = 10):
     """PL-02: Continuous ambient speech transcript history."""
     from src.voice.ambient_listener import get_recent_ambient_transcripts
     return {"transcripts": get_recent_ambient_transcripts(limit=limit or 10)}
@@ -155,7 +155,7 @@ async def api_perception_synthesize_nudge():
     return await synthesize_ambient_nudge()
 
 @router.post("/api/perception/predictive/prewarm")
-def api_perception_prewarm_context(req: Dict[str, Any]):
+def api_perception_prewarm_context(req: dict[str, Any]):
     """JARVIS-04: Record application switch and pre-warm developer context."""
     from src.core.predictive_engine import prewarm_dev_context
     proc = req.get("process_name", "code.exe")
@@ -171,7 +171,7 @@ def api_telephony_make_call(req: TelephonyCallRequest):
     return make_outbound_call(to_number=to_num, objective=obj)
 
 @router.post("/api/telephony/screen")
-def api_telephony_screen_call(req: Dict[str, Any]):
+def api_telephony_screen_call(req: dict[str, Any]):
     """CALL-02: Screen incoming call with AI receptionist."""
     from src.tools.phone_agent import screen_incoming_call
     caller_id = req.get("caller_id", "Unknown")
@@ -179,7 +179,7 @@ def api_telephony_screen_call(req: Dict[str, Any]):
     return screen_incoming_call(caller_id=caller_id, transcript_snippet=snip)
 
 @router.post("/api/telephony/postcall")
-def api_telephony_post_call(req: Dict[str, Any]):
+def api_telephony_post_call(req: dict[str, Any]):
     """CALL-03: Process post-call summary, action items, and task sync."""
     from src.tools.phone_agent import process_post_call_intelligence
     cid = req.get("call_id", "call_01")
@@ -187,7 +187,7 @@ def api_telephony_post_call(req: Dict[str, Any]):
     return process_post_call_intelligence(call_id=cid, full_transcript=lines)
 
 @router.get("/api/telephony/logs")
-def api_telephony_get_logs(limit: Optional[int] = 10):
+def api_telephony_get_logs(limit: int | None = 10):
     """CALL-01..03: Get recent call logs."""
     from src.tools.phone_agent import get_call_logs
     return {"logs": get_call_logs(limit=limit or 10)}
@@ -201,13 +201,13 @@ def api_sos_trigger(req: SosTriggerRequest):
     return trigger_emergency_sos(phrase=phrase, contacts=contacts)
 
 @router.get("/api/email/triage")
-def api_email_triage(limit: Optional[int] = 10):
+def api_email_triage(limit: int | None = 10):
     """BUTLER-24: Email zero inbox triage."""
     from src.tools.external_connectors import triage_inbox_emails
     return triage_inbox_emails(limit=limit or 10)
 
 @router.post("/api/email/reply")
-def api_email_generate_reply(req: Dict[str, Any]):
+def api_email_generate_reply(req: dict[str, Any]):
     """BUTLER-24: Generate draft reply for an email."""
     from src.tools.external_connectors import generate_draft_reply
     eid = req.get("email_id", "msg_01")
@@ -231,7 +231,7 @@ def api_crm_add_contact(req: CrmContactRequest):
     return add_crm_contact(name=name, relationship=rel, birthday=bday, notes=notes)
 
 @router.get("/api/proactive/meetingprep")
-def api_proactive_meeting_prep(title: Optional[str] = None):
+def api_proactive_meeting_prep(title: str | None = None):
     """BUTLER-23: Generate T-minus-10-min meeting preparation briefing card."""
     from src.core.proactive import generate_meeting_prep_briefing
     return generate_meeting_prep_briefing(meeting_title=title or "Architecture Sync")
@@ -273,7 +273,7 @@ def stop_gaze_api():
 def get_camera_feeds_api():
     """JARVIS-05: List registered RTSP security camera feeds and recent motion alerts."""
     try:
-        from src.core.camera_sentinel import list_camera_feeds, get_recent_alerts
+        from src.core.camera_sentinel import get_recent_alerts, list_camera_feeds
         feeds = list_camera_feeds()
         alerts = get_recent_alerts()
     except ImportError:
@@ -303,7 +303,7 @@ def translate_polyglot_api(req: PolyglotRequest):
 def get_predictive_next_action_api():
     """JARVIS-04: Get predictive pre-execution & habit profile."""
     try:
-        from src.core.predictive_engine import predict_next_action, get_habit_profile
+        from src.core.predictive_engine import get_habit_profile, predict_next_action
         prediction = predict_next_action([])
         habits = get_habit_profile()
     except ImportError:
@@ -312,7 +312,7 @@ def get_predictive_next_action_api():
     return {"status": "success", "prediction": prediction, "habits": habits}
 
 @router.post("/api/presence/briefing")
-def trigger_presence_briefing_api(user_name: Optional[str] = "User"):
+def trigger_presence_briefing_api(user_name: str | None = "User"):
     """JARVIS-06: Trigger workspace room arrival executive voice briefing."""
     try:
         from src.core.presence_briefing import generate_presence_briefing

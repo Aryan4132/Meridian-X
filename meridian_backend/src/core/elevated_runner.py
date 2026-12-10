@@ -4,13 +4,11 @@ Provides Windows Administrator elevation checks, RunAs subprocess fallback,
 and high-privilege scheduled task daemon registration.
 """
 
-import os
-import sys
 import ctypes
-import subprocess
 import logging
-
-from typing import Optional
+import os
+import subprocess
+import sys
 
 logger = logging.getLogger("meridian_elevated_runner")
 
@@ -53,7 +51,7 @@ def run_command_elevated(command: str) -> dict:
         return {"success": False, "error": str(e)}
 
 
-def register_elevated_scheduled_task(python_exe: Optional[str] = None, script_path: Optional[str] = None) -> dict:
+def register_elevated_scheduled_task(python_exe: str | None = None, script_path: str | None = None) -> dict:
     """
     Registers a Windows Scheduled Task with HIGHEST privilege level (RL HIGHEST)
     so Meridian-X backend runs as Administrator on boot without UAC popups (Hermes/OpenClaw pattern).

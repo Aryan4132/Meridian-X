@@ -78,7 +78,8 @@ def test_neural_rag_synthesizer(tmp_path):
     assert intents[0]["name"] == "run_neural_engine"
 
 
-def test_papercoder_3stage_pipeline(tmp_path):
+def test_papercoder_3stage_pipeline(tmp_path, monkeypatch):
+    monkeypatch.setattr("src.core.history_manager.find_workspace_root", lambda *args, **kwargs: str(tmp_path))
     paper_input = """Title: Attention Is All You Need (Transformer)
 Abstract: We propose the Transformer model architecture based on self-attention mechanisms.
 ArXiv: 1706.03762

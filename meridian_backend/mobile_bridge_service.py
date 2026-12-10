@@ -4,18 +4,17 @@ Runs independently on port 4133 to maintain continuous mobile WebSocket connecti
 even when the main Meridian-X backend (api.exe on port 4132) closes, restarts, or crashes.
 """
 
+import asyncio
+import json
+import logging
 import os
 import sys
 import time
-import json
-import asyncio
-import logging
-from typing import Optional, Dict, Any
 
+import httpx
+import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-import uvicorn
-import httpx
 
 # Ensure src module is importable regardless of working directory
 backend_dir = os.path.dirname(os.path.abspath(__file__))
@@ -42,7 +41,7 @@ backend_state = {
     "error_count": 0
 }
 
-_health_task: Optional[asyncio.Task] = None
+_health_task: asyncio.Task | None = None
 
 
 async def monitor_main_backend_health():
@@ -108,13 +107,22 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+def _allowed_bridge_origins() -> list[str]:
+    extra = os.getenv("MERIDIAN_BRIDGE_CORS_ORIGINS", "")
+    parsed = [o.strip() for o in extra.split(",") if o.strip()]
+    defaults = [
+        "http://localhost:1420",
+        "http://127.0.0.1:1420",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "tauri://localhost",
+        "https://tauri.localhost",
+    ]
+    return list(dict.fromkeys(defaults + parsed))
+
 app.add_middleware(
     CORSMiddleware,
-    # NOTE: allow_credentials must be False with a "*" origin — Starlette
-    # rejects the combination and browsers refuse credentialed responses.
-    # The mobile app uses token query params, not cookies, so no credentials
-    # are needed.
-    allow_origins=["*"],
+    allow_origins=_allowed_bridge_origins(),
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -144,10 +152,10 @@ def api_network_endpoints():
 
 @app.websocket("/ws")
 @app.websocket("/api/ws/mobile")
-async def mobile_websocket(websocket: WebSocket, device_id: Optional[str] = None):
+async def mobile_websocket(websocket: WebSocket, device_id: str | None = None):
     """Full-duplex WebSocket bridge connection endpoint."""
-    from src.core.mobile_bridge import verify_mobile_ws_token, is_streaming_request
     from src.core.auth import is_websocket_authorized
+    from src.core.mobile_bridge import is_streaming_request, verify_mobile_ws_token
     if not (is_websocket_authorized(websocket) or verify_mobile_ws_token(websocket.query_params.get("token"))):
         await websocket.accept()
         await websocket.send_text(json.dumps({
@@ -237,4 +245,8 @@ async def mobile_websocket(websocket: WebSocket, device_id: Optional[str] = None
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=PORT)
+    bind_host = os.environ.get(
+        "MERIDIAN_BRIDGE_BIND_HOST",
+        os.environ.get("MERIDIAN_BIND_HOST", "127.0.0.1"),
+    )
+    uvicorn.run(app, host=bind_host, port=PORT)

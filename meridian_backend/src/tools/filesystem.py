@@ -1,15 +1,15 @@
+import glob
 import logging
 import os
 import shutil
-import glob
 import tempfile
 from pathlib import Path
-from typing import Dict, Any, Optional, List
+
 from src.core.audit_logger import log_sensitive_action
 
 EXCLUDED_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".next", "dist", "build", ".idea", ".vscode"}
 
-def safe_path(target_path: str, allowed_roots: Optional[List[str]] = None) -> str:
+def safe_path(target_path: str, allowed_roots: list[str] | None = None) -> str:
     """Canonicalize path and verify it stays within allowed root directories (SEC-13)."""
     expanded_target = os.path.expanduser(target_path)
     abs_target = os.path.abspath(expanded_target)
@@ -38,10 +38,10 @@ def safe_path(target_path: str, allowed_roots: Optional[List[str]] = None) -> st
         raise PermissionError(f"Access denied: Path '{target_path}' is outside authorized workspace root.")
     return abs_target
 
+import ctypes
 import sys
 import time
-import ctypes
-import subprocess
+
 
 def is_admin_process() -> bool:
     """Checks if current Python process has Windows Administrator / root privileges."""
@@ -70,7 +70,7 @@ def read_file(path: str) -> str:
     if not os.path.exists(path):
         raise FileNotFoundError(f"File not found: {path}")
     def _do_read():
-        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+        with open(path, encoding="utf-8", errors="ignore") as f:
             return f.read()
     res = retry_file_operation(_do_read)
     return str(res) if res is not None else ""
@@ -123,7 +123,7 @@ def list_directory(path: str) -> str:
         lines.append(f"[{type_str}] {item} ({size} bytes)" if not is_dir else f"[{type_str}] {item}")
     return "\n".join(lines) if lines else "Directory is empty"
 
-def search_files(query: str, directory: Optional[str] = None) -> str:
+def search_files(query: str, directory: str | None = None) -> str:
     if not directory or not os.path.exists(directory):
         directory = os.getcwd()
     
@@ -139,7 +139,7 @@ def search_files(query: str, directory: Optional[str] = None) -> str:
             elif file.endswith((".py", ".txt", ".json", ".md", ".html", ".css", ".js", ".ts", ".tsx")):
                 try:
                     full_path = os.path.join(root, file)
-                    with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
+                    with open(full_path, encoding="utf-8", errors="ignore") as f:
                         if query in f.read():
                             matches.append(f"{full_path} (matched content)")
                 except Exception:

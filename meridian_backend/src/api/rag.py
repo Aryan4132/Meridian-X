@@ -1,33 +1,33 @@
 import os
 import shutil
 import tempfile
-from typing import Optional, Dict, Any, List
-from fastapi import APIRouter, HTTPException, UploadFile, File
+from typing import Any
+
+from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel, field_validator
 
 from database import (
-    ingest_into_knowledge_base,
-    search_knowledge_base,
     add_knowledge_fact,
+    add_to_task_log,
     get_knowledge_facts,
     get_mongo_db,
-    add_to_task_log
+    ingest_into_knowledge_base,
+    search_knowledge_base,
 )
 from src.core.memory_consolidation import ConsolidationRequest
-
 
 router = APIRouter(tags=["rag"])
 
 class IngestRequest(BaseModel):
     source: str
     text: str
-    metadata: Optional[Dict[str, Any]] = None
+    metadata: dict[str, Any] | None = None
 
 class IngestFileRequest(BaseModel):
     file_path: str
 
 class IngestFilesRequest(BaseModel):
-    file_paths: List[str]
+    file_paths: list[str]
     
     @field_validator('file_paths')
     @classmethod
@@ -38,7 +38,7 @@ class IngestFilesRequest(BaseModel):
 
 class SearchRequest(BaseModel):
     query: str
-    limit: Optional[int] = 2
+    limit: int | None = 2
 
 class FactRequest(BaseModel):
     entity: str
@@ -315,7 +315,7 @@ async def get_neural_rag_intent_graph_api():
     return {"status": "success", "intent_graph": graph}
 
 @router.get("/api/memory/list")
-def list_memories_api(query: Optional[str] = None, category: Optional[str] = None):
+def list_memories_api(query: str | None = None, category: str | None = None):
     """TRUST-01: Fetch all agent memory entries with optional query/category filter."""
     from src.core.memory_editor import MemoryEditor
     editor = MemoryEditor()
@@ -346,7 +346,7 @@ def export_memory_api():
     return editor.export_memory_json()
 
 class SummarizeRequest(BaseModel):
-    messages: List[Dict[str, Any]] = []
+    messages: list[dict[str, Any]] = []
 
 @router.post("/api/memory/summarize")
 async def summarize_conversation(payload: SummarizeRequest):
@@ -357,8 +357,8 @@ async def summarize_conversation(payload: SummarizeRequest):
 @router.post("/api/memory/consolidate")
 async def consolidate_memory(payload: ConsolidationRequest):
     """Consolidate conversation session into long-term semantic memory graph."""
-    from src.core.memory_consolidation import memory_consolidation_engine
     from src.core.agent_status_stream import agent_status_stream_manager
+    from src.core.memory_consolidation import memory_consolidation_engine
     result = await memory_consolidation_engine.consolidate(payload)
     agent_status_stream_manager.broadcast_event(
         status="idle",

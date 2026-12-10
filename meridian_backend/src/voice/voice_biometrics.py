@@ -4,16 +4,16 @@ Extracts speaker voiceprint acoustic embeddings, verifies speaker identity using
 and blocks unauthorized background voice commands.
 """
 
-import math
 import hashlib
-from typing import Dict, List, Any, Tuple, Optional
+import math
+from typing import Any
 
 # Enrolled voiceprints database cache: {user_id: [128 float embedding]}
-_ENROLLED_VOICEPRINTS: Dict[str, List[float]] = {}
+_ENROLLED_VOICEPRINTS: dict[str, list[float]] = {}
 _DEFAULT_THRESHOLD: float = 0.75
 
 
-def _compute_sha256_embedding(audio_bytes: bytes, dim: int = 128) -> List[float]:
+def _compute_sha256_embedding(audio_bytes: bytes, dim: int = 128) -> list[float]:
     """Generates a deterministic 128-dimensional normalized speaker embedding from audio bytes."""
     if not audio_bytes:
         # Return neutral zero vector if empty audio
@@ -37,7 +37,7 @@ def _compute_sha256_embedding(audio_bytes: bytes, dim: int = 128) -> List[float]
     return vector
 
 
-def cosine_similarity(v1: List[float], v2: List[float]) -> float:
+def cosine_similarity(v1: list[float], v2: list[float]) -> float:
     """Computes cosine similarity score between two normalized embedding vectors."""
     if len(v1) != len(v2) or not v1 or not v2:
         return 0.0
@@ -58,11 +58,11 @@ class VoiceBiometricsEngine:
     def __init__(self, threshold: float = _DEFAULT_THRESHOLD):
         self.threshold = threshold
 
-    def extract_voiceprint(self, audio_bytes: bytes) -> List[float]:
+    def extract_voiceprint(self, audio_bytes: bytes) -> list[float]:
         """Extracts 128-dimensional speaker embedding vector from raw audio bytes."""
         return _compute_sha256_embedding(audio_bytes)
 
-    def register_speaker(self, user_id: str, audio_bytes: bytes) -> Dict[str, Any]:
+    def register_speaker(self, user_id: str, audio_bytes: bytes) -> dict[str, Any]:
         """Enrolls user voiceprint from reference audio sample."""
         if not user_id:
             user_id = "default_user"
@@ -80,7 +80,7 @@ class VoiceBiometricsEngine:
             "threshold": self.threshold
         }
 
-    def verify_speaker(self, audio_bytes: bytes, user_id: str = "default_user") -> Tuple[bool, float]:
+    def verify_speaker(self, audio_bytes: bytes, user_id: str = "default_user") -> tuple[bool, float]:
         """
         Verifies speaker audio against enrolled user voiceprint.
         Returns (is_verified, similarity_score).
@@ -103,7 +103,7 @@ class VoiceBiometricsEngine:
             print(f"[Voice Biometrics] Unauthorized voice command blocked! Similarity score: {score} < {self.threshold}")
         return verified
 
-    def reset_biometrics(self, user_id: Optional[str] = None) -> Dict[str, Any]:
+    def reset_biometrics(self, user_id: str | None = None) -> dict[str, Any]:
         """Clears enrolled voiceprints for user or all users."""
         global _ENROLLED_VOICEPRINTS
         if user_id:
@@ -112,7 +112,7 @@ class VoiceBiometricsEngine:
             _ENROLLED_VOICEPRINTS.clear()
         return {"status": "reset", "enrolled_count": len(_ENROLLED_VOICEPRINTS)}
 
-    def get_status(self) -> Dict[str, Any]:
+    def get_status(self) -> dict[str, Any]:
         return {
             "enrolled_users": list(_ENROLLED_VOICEPRINTS.keys()),
             "enrolled_count": len(_ENROLLED_VOICEPRINTS),

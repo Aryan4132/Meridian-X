@@ -3,7 +3,7 @@ USB & Peripheral Watchdog (SEC-33)
 Monitors USB device insertions, storage drive mounts, and BadUSB HID keystroke burst anomalies.
 """
 
-from typing import Dict, Any, List
+
 
 def audit_usb_peripherals() -> str:
     """

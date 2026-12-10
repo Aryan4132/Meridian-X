@@ -1,10 +1,11 @@
+import json
 import logging
 import os
-import json
 import shutil
-import tempfile
 import subprocess
-from typing import Optional, List, Dict, Any
+import tempfile
+from typing import Any
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -30,14 +31,14 @@ class MCPToolRegisterRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=100, description="Unique identifier for the tool")
     description: str = Field(..., max_length=500, description="Human-readable description of what the tool does")
     tier: int = Field(1, ge=1, le=3, description="Security tier: 0=read-only, 1=safe mutations, 2=high-risk")
-    input_schema: Dict[str, Any] = Field(default_factory=dict, description="JSON Schema for tool input parameters")
-    output_schema: Dict[str, Any] = Field(default_factory=dict, description="JSON Schema for tool output")
+    input_schema: dict[str, Any] = Field(default_factory=dict, description="JSON Schema for tool input parameters")
+    output_schema: dict[str, Any] = Field(default_factory=dict, description="JSON Schema for tool output")
     supports_streaming: bool = Field(False, description="Whether the tool supports streaming responses")
     handler_module: str = Field(..., description="Python module path containing the tool implementation")
     handler_function: str = Field(..., description="Function name within the module to execute")
 
 class SaveMcpConfig(BaseModel):
-    mcpServers: Dict[str, Any]
+    mcpServers: dict[str, Any]
 
 class MCPInstallRequest(BaseModel):
     server_id: str
@@ -45,8 +46,8 @@ class MCPInstallRequest(BaseModel):
 class AddMCPServerRequest(BaseModel):
     name: str
     command: str
-    args: Optional[List[str]] = []
-    env: Optional[Dict[str, str]] = {}
+    args: list[str] | None = []
+    env: dict[str, str] | None = {}
 
 class SkillInstallRequest(BaseModel):
     github_url: str = Field(..., description="GitHub repository URL to install the skill from (must contain a SKILL.md file)")
@@ -132,7 +133,7 @@ def get_mcp_config_route():
     if not os.path.exists(config_path):
         return {"mcpServers": {}}
     try:
-        with open(config_path, "r", encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8") as f:
             content = f.read().strip()
             if not content:
                 return {"mcpServers": {}}
@@ -203,7 +204,7 @@ def api_delete_custom_mcp_server(server_name: str):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@router.get("/api/skills/list", response_model=List[SkillInfo])
+@router.get("/api/skills/list", response_model=list[SkillInfo])
 def list_skills():
     """List all available skills in the .opencode directory."""
     skills = []
@@ -215,7 +216,7 @@ def list_skills():
                 if os.path.exists(skill_md_path):
                     description = "No description available"
                     try:
-                        with open(skill_md_path, "r", encoding="utf-8") as f:
+                        with open(skill_md_path, encoding="utf-8") as f:
                             content = f.read()
                             lines = content.split('\n')
                             for line in lines:

@@ -5,9 +5,9 @@ Records chains of agent tool actions and system commands into named,
 customizable execution routines invocable via quick voice or UI triggers.
 """
 
-import time
 import logging
-from typing import Dict, Any, List, Optional
+import time
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +15,7 @@ class RoutineComposerSentinel:
     """Creates and executes composite multi-action agent routines."""
 
     def __init__(self):
-        self._routines: Dict[str, Dict[str, Any]] = {
+        self._routines: dict[str, dict[str, Any]] = {
             "focus_sprint": {
                 "name": "focus_sprint",
                 "description": "Sets DND, organizes windows, dims lights, and plays lofi soundscape",
@@ -28,7 +28,7 @@ class RoutineComposerSentinel:
             }
         }
 
-    def compose_routine(self, name: str, description: str, steps: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def compose_routine(self, name: str, description: str, steps: list[dict[str, Any]]) -> dict[str, Any]:
         """Saves a new composite routine sequence."""
         routine = {
             "name": name,
@@ -40,7 +40,7 @@ class RoutineComposerSentinel:
         logger.info(f"[RoutineComposer] Created routine '{name}' with {len(steps)} steps")
         return {"status": "created", "name": name, "step_count": len(steps)}
 
-    def execute_routine(self, name: str) -> Dict[str, Any]:
+    def execute_routine(self, name: str) -> dict[str, Any]:
         """Simulates or dispatches the actions in the named routine."""
         routine = self._routines.get(name)
         if not routine:
@@ -59,17 +59,17 @@ class RoutineComposerSentinel:
             "steps": executed
         }
 
-    def list_routines(self) -> List[Dict[str, Any]]:
+    def list_routines(self) -> list[dict[str, Any]]:
         return list(self._routines.values())
 
 routine_composer_sentinel = RoutineComposerSentinel()
 
-def compose_save_routine(name: str, description: str, steps: List[Dict[str, Any]]) -> Dict[str, Any]:
+def compose_save_routine(name: str, description: str, steps: list[dict[str, Any]]) -> dict[str, Any]:
     return routine_composer_sentinel.compose_routine(name=name, description=description, steps=steps)
 
-def compose_run_routine(name: str) -> Dict[str, Any]:
+def compose_run_routine(name: str) -> dict[str, Any]:
     return routine_composer_sentinel.execute_routine(name=name)
 
-def compose_list_routines() -> List[Dict[str, Any]]:
+def compose_list_routines() -> list[dict[str, Any]]:
     return routine_composer_sentinel.list_routines()
 

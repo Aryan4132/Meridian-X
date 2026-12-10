@@ -1,13 +1,13 @@
-import os
-import time
-import json
-import sqlite3
 import ast
-import re
-import math
-import numpy as np
+import json
 import logging
-from typing import List, Tuple, Dict, Any
+import math
+import os
+import re
+import sqlite3
+from typing import Any
+
+import numpy as np
 
 logger = logging.getLogger("meridian.doc_indexer")
 
@@ -16,7 +16,7 @@ try:
 except ImportError:
     IdMapIndex = None
 
-from database import get_sqlite_conn, get_embedding, normalize_vector, db_dir, _turbovec_lock
+from database import _turbovec_lock, db_dir, get_embedding, get_sqlite_conn, normalize_vector
 
 DOCS_INDEX_PATH = os.path.join(db_dir, "docs_index.tq")
 docs_index = None
@@ -75,9 +75,9 @@ def init_docs_index():
         else:
             docs_index = IdMapIndex(dim=768, bit_width=4)
 
-def _extract_ast_chunks(code_text: str) -> List[Tuple[str, str]]:
+def _extract_ast_chunks(code_text: str) -> list[tuple[str, str]]:
     """Parses Python source code into semantic AST chunks (classes, methods, functions)."""
-    chunks: List[Tuple[str, str]] = []
+    chunks: list[tuple[str, str]] = []
     try:
         tree = ast.parse(code_text)
         lines = code_text.splitlines()
@@ -101,11 +101,11 @@ def _extract_ast_chunks(code_text: str) -> List[Tuple[str, str]]:
         chunks.append(("Code", code_text))
     return chunks
 
-def _tokenize(text: str) -> List[str]:
+def _tokenize(text: str) -> list[str]:
     """Simple lowercase alphanumeric tokenizer for BM25."""
     return re.findall(r"\w+", text.lower())
 
-def compute_bm25_scores(query: str, docs: List[Dict[str, Any]], k1: float = 1.5, b: float = 0.75) -> Dict[int, float]:
+def compute_bm25_scores(query: str, docs: list[dict[str, Any]], k1: float = 1.5, b: float = 0.75) -> dict[int, float]:
     """Computes BM25 keyword matching scores for candidate documents."""
     query_tokens = _tokenize(query)
     if not query_tokens or not docs:
@@ -115,7 +115,7 @@ def compute_bm25_scores(query: str, docs: List[Dict[str, Any]], k1: float = 1.5,
     doc_tokens = {d["id"]: _tokenize(d["content"]) for d in docs}
     avgdl = sum(len(toks) for toks in doc_tokens.values()) / max(1, N)
 
-    scores: Dict[int, float] = {}
+    scores: dict[int, float] = {}
     for q_term in set(query_tokens):
         n_q = sum(1 for toks in doc_tokens.values() if q_term in toks)
         if n_q == 0:
@@ -183,7 +183,7 @@ def index_docs_directory(docs_dir: str):
                     cursor.execute("DELETE FROM offline_docs WHERE file_path = ?", (rel_path,))
 
                     try:
-                        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+                        with open(file_path, encoding="utf-8", errors="ignore") as f:
                             text = f.read()
 
                         chunks = []
@@ -278,7 +278,7 @@ def search_offline_docs(query: str, limit: int = 5):
         if not all_rows:
             return []
 
-        dense_ranks: Dict[int, int] = {}
+        dense_ranks: dict[int, int] = {}
         query_vector = get_embedding(query)
         if query_vector is not None:
             query_arr = np.array(normalize_vector(query_vector), dtype=np.float32)
@@ -298,10 +298,10 @@ def search_offline_docs(query: str, limit: int = 5):
 
         bm25_scores = compute_bm25_scores(query, all_rows)
         bm25_sorted = sorted(bm25_scores.items(), key=lambda x: x[1], reverse=True)
-        sparse_ranks: Dict[int, int] = {doc_id: rank + 1 for rank, (doc_id, _) in enumerate(bm25_sorted)}
+        sparse_ranks: dict[int, int] = {doc_id: rank + 1 for rank, (doc_id, _) in enumerate(bm25_sorted)}
 
         docs_by_id = {doc["id"]: doc for doc in all_rows}
-        rrf_scores: List[Tuple[float, dict]] = []
+        rrf_scores: list[tuple[float, dict]] = []
 
         for doc_id, doc in docs_by_id.items():
             d_rank = dense_ranks.get(doc_id, 999)

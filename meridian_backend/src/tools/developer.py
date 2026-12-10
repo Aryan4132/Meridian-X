@@ -1,7 +1,8 @@
 import logging
 import os
-import tempfile
 import subprocess
+import tempfile
+
 
 def _get_venv_executable(name: str) -> str:
     import platform
@@ -200,7 +201,7 @@ def search_codebase(query: str, path: str) -> str:
                 if file.endswith((".py", ".ts", ".tsx", ".js", ".json", ".html", ".css", ".md")):
                     filepath = os.path.join(root, file)
                     try:
-                        with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
+                        with open(filepath, encoding="utf-8", errors="ignore") as f:
                             for idx, line in enumerate(f, 1):
                                 if query in line:
                                     matches.append(f"{os.path.basename(filepath)}:{idx} -> {line.strip()}")
@@ -309,11 +310,11 @@ def format_file(path: str) -> str:
 
 # --- LSP Client integration ---
 import asyncio
-from typing import Optional
+
 from src.core.lsp_client import LspClient
 
 _lsp_client_instance = None
-_lsp_client_lock: Optional[asyncio.Lock] = None
+_lsp_client_lock: asyncio.Lock | None = None
 
 async def _get_lsp_client() -> LspClient:
     global _lsp_client_instance, _lsp_client_lock
@@ -344,7 +345,7 @@ async def _get_lsp_client() -> LspClient:
 async def _sync_file_to_lsp(client: LspClient, filepath: str):
     if not os.path.exists(filepath):
         return
-    with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
+    with open(filepath, encoding="utf-8", errors="ignore") as f:
         content = f.read()
     await client.update_document(filepath, content)
 
@@ -431,8 +432,8 @@ async def lsp_diagnose_file(filepath: str) -> str:
 
 def workspace_quick_audit(repo_path: str = "") -> str:
     """Consolidated workspace health check: git status, uncommitted changes, recent commits, and proposed atomic commits."""
-    import subprocess
     import shutil
+    import subprocess
 
     target_dir = os.path.abspath(repo_path) if repo_path else os.getcwd()
 

@@ -8,14 +8,12 @@ symbol so existing imports keep working.
 import os
 import threading
 import time
-from typing import Dict, List
-
 
 # ---------------------------------------------------------------------------
 # Per-user token bucket rate limiter: max 5 messages per 60 seconds per user
 # ---------------------------------------------------------------------------
 _discord_rate_lock = threading.Lock()
-_discord_rate_buckets: Dict[int, Dict] = {}
+_discord_rate_buckets: dict[int, dict] = {}
 _DISCORD_RATE_LIMIT = 5
 _DISCORD_RATE_WINDOW = 60.0
 
@@ -74,7 +72,7 @@ async def _send_discord_message(target, text: str) -> None:
 
     is_message = hasattr(target, "reply")  # discord.Message vs channel/user
 
-    chunks: List[str] = []
+    chunks: list[str] = []
     remaining = text
     while len(remaining) > _DISCORD_MAX_LEN:
         split_at = remaining.rfind("\n\n", 0, _DISCORD_MAX_LEN)

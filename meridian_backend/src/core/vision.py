@@ -3,12 +3,13 @@ meridian_backend/src/core/vision.py — PL-06 Production Backend Module
 Provider-Aware Multimodal Screen Vision Engine
 """
 
-import os
 import base64
-import httpx
-import tempfile
 import logging
-from typing import Optional, Dict, Any
+import os
+import tempfile
+from typing import Any
+
+import httpx
 
 from src.core.llm_provider import get_ollama_host
 from src.core.proactive import push_proactive_nudge
@@ -24,11 +25,11 @@ _DEFAULT_PROMPT = (
 
 async def analyze_screen_multimodal(
     prompt: str = _DEFAULT_PROMPT,
-    crop_box: Optional[Dict[str, int]] = None,
-    image_path: Optional[str] = None,
-    preferred_provider: Optional[str] = None,
-    model: Optional[str] = None
-) -> Dict[str, Any]:
+    crop_box: dict[str, int] | None = None,
+    image_path: str | None = None,
+    preferred_provider: str | None = None,
+    model: str | None = None
+) -> dict[str, Any]:
     """
     Captures screen or reads image_path, applies optional crop_box ROI,
     converts to base64, and tries visual LLM providers using user configured model.
@@ -244,7 +245,7 @@ async def analyze_screen_multimodal(
             logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
 
-async def capture_and_analyze_screen(crop_box: Optional[Dict[str, int]] = None):
+async def capture_and_analyze_screen(crop_box: dict[str, int] | None = None):
     """Captures full screenshot (or crop region), analyzes it, and broadcasts a proactive nudge."""
     await push_proactive_nudge(
         nudge_type="diagnostics", title="Scanning Screen...",

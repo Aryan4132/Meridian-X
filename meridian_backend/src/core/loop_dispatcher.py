@@ -2,23 +2,22 @@
 loop_dispatcher.py — Tool Execution Dispatcher Sub-module
 Manages per-tool retry budgets, batch call tagging, and execution dispatches.
 """
-import logging
-
-import os
-import re
-import json
-import uuid
-import random
-import threading
 import asyncio
+import json
+import logging
+import os
+import threading
 import time
-from typing import Dict, Any, List, Tuple, Optional, AsyncGenerator
-from src.tools.registry import call_tool, TOOL_REGISTRY
+import uuid
+from collections.abc import AsyncGenerator
+from typing import Any
+
 from database import add_to_task_log
+from src.core.checkpoints import create_tool_checkpoint
+from src.core.confirmations import check_approval_gate, pop_confirmation, register_confirmation
 from src.core.loop_executor import critique_and_correct_tool_call
 from src.core.loop_planning import score_candidate_branch
-from src.core.confirmations import check_approval_gate, register_confirmation, pop_confirmation
-from src.core.checkpoints import create_tool_checkpoint
+from src.tools.registry import TOOL_REGISTRY, call_tool
 
 # Tools exempt from consecutive loop repetition checks (read-only, diagnostic, visual poll, search)
 EXEMPT_TOOLS = {
@@ -40,7 +39,7 @@ EXEMPT_TOOLS = {
 }
 
 # Per-tool retry budget tracker: {(session_id, tool_name, args_hash): attempt_count}
-_tool_retry_budgets: Dict[Tuple[str, str, str], int] = {}
+_tool_retry_budgets: dict[tuple[str, str, str], int] = {}
 MAX_RETRY_PER_TOOL = 3
 
 
@@ -52,7 +51,7 @@ def _args_hash(args: Any) -> str:
         return str(args)
 
 
-def reset_tool_retry_budget(session_id: str, tool_name: Optional[str] = None) -> None:
+def reset_tool_retry_budget(session_id: str, tool_name: str | None = None) -> None:
     """Resets retry counter for a specific tool or an entire session."""
     global _tool_retry_budgets
     if tool_name:
@@ -65,7 +64,7 @@ def reset_tool_retry_budget(session_id: str, tool_name: Optional[str] = None) ->
             _tool_retry_budgets.pop(k, None)
 
 
-def check_and_increment_retry(session_id: str, tool_name: str, args: Optional[Any] = None) -> bool:
+def check_and_increment_retry(session_id: str, tool_name: str, args: Any | None = None) -> bool:
     """
     Returns True if the tool can be executed within its retry budget.
     Increments the retry counter for the specified tool and argument signature.
@@ -104,7 +103,7 @@ def truncate_tool_observation(obs_text: str, max_chars: int = 12000) -> str:
     return f"{head}\n\n... [Output truncated: {omitted:,} characters omitted to preserve context] ...\n\n{tail}"
 
 
-async def dispatch_tool_batch(tool_calls: List[Dict[str, Any]], session_id: str = "default") -> List[Dict[str, Any]]:
+async def dispatch_tool_batch(tool_calls: list[dict[str, Any]], session_id: str = "default") -> list[dict[str, Any]]:
     """
     Executes a list of tool calls in parallel or sequence based on Tier rules,
     tagging outputs explicitly with tool name and call index for mismatch prevention.
@@ -158,15 +157,15 @@ def _format_sse(event_type: str, data_payload: str) -> str:
 
 
 async def process_tool_turn(
-    calls_to_execute: List[Tuple[str, str]],
-    history: List[Dict[str, str]],
+    calls_to_execute: list[tuple[str, str]],
+    history: list[dict[str, str]],
     client: Any,
     active_model: str,
     model_source: str,
     session_id: str,
-    tool_retry_counts: Dict[str, int],
-    created_temp_files: List[str],
-    state: Dict[str, Any],
+    tool_retry_counts: dict[str, int],
+    created_temp_files: list[str],
+    state: dict[str, Any],
     interrupt_event: threading.Event,
     exempt_tools: set,
     prompt: str = "",
@@ -285,7 +284,11 @@ async def process_tool_turn(
                 continue
 
         try:
-            if tier >= 1 and len(calls_to_execute) > 1:
+            if (
+                os.environ.get("MERIDIAN_MCTS_SCORING", "").strip() == "1"
+                and tier >= 1
+                and len(calls_to_execute) > 1
+            ):
                 mcts_score = await score_candidate_branch(
                     tool_name=tool_name,
                     args_str=json.dumps(args),
@@ -339,6 +342,11 @@ async def process_tool_turn(
                     logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             res = truncate_tool_observation(raw_res)
             status = "success" if br["status"] == "SUCCESS" else "failed"
+            try:
+                from src.core.tool_indexer import record_tool_outcome
+                record_tool_outcome(name, status == "success")
+            except Exception:
+                logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             observations.append(f"<observation:{name}>{res}</observation:{name}>")
             if status == "failed":
                 r_count = tool_retry_counts.get(name, 0) + 1
@@ -449,7 +457,7 @@ async def process_tool_turn(
             failed_args = args
 
             try:
-                from src.core.error_diagnostics import format_explainable_error_markdown, diagnose_error_root_cause
+                from src.core.error_diagnostics import diagnose_error_root_cause, format_explainable_error_markdown
                 explainable_obs = format_explainable_error_markdown(err_txt, tool_name=tool_name)
                 diag = diagnose_error_root_cause(err_txt)
                 thought_err = f"Tool {tool_name} failed — {diag['main_issue']}"

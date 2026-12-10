@@ -1,8 +1,11 @@
 import logging
 from datetime import datetime
-from src.core.scheduler import scheduler, execute_scheduled_goal
+
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.date import DateTrigger
+
+from src.core.scheduler import execute_scheduled_goal, scheduler
+
 
 def schedule_task(goal: str, cron_expr: str, priority: str = "normal") -> str:
     """Schedule a recurring natural language goal using standard cron syntax (e.g. '0 8 * * *') with priority ('high', 'normal', 'low')."""

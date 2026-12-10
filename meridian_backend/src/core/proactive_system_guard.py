@@ -1,9 +1,10 @@
-import os
-import time
-import psutil
 import logging
+import os
 import threading
-from typing import Dict, List, Any, Optional
+import time
+from typing import Any
+
+import psutil
 
 IMMUNE_PROCESS_NAMES = {
     "system", "system idle process", "registry", "smss.exe", "csrss.exe", 
@@ -13,7 +14,7 @@ IMMUNE_PROCESS_NAMES = {
     "startmenuexperiencehost.exe", "textinputhost.exe", "code.exe"
 }
 
-def is_process_immune(pid: int, name: Optional[str] = None) -> bool:
+def is_process_immune(pid: int, name: str | None = None) -> bool:
     """Checks if a process is critical to the OS or Meridian-X runtime."""
     if pid <= 4 or pid == os.getpid():
         return True
@@ -42,8 +43,8 @@ class ProactiveSystemGuard:
         self.memory_threshold_mb = memory_threshold_mb
         self.disk_threshold_percent = disk_threshold_percent
         self.running = False
-        self._thread: Optional[threading.Thread] = None
-        self.alerts: List[Dict[str, Any]] = []
+        self._thread: threading.Thread | None = None
+        self.alerts: list[dict[str, Any]] = []
 
     def start(self):
         if self.running:
@@ -55,9 +56,9 @@ class ProactiveSystemGuard:
     def stop(self):
         self.running = False
 
-    def check_system_resources(self) -> Dict[str, Any]:
+    def check_system_resources(self) -> dict[str, Any]:
         """Scans current process memory hogs and disk usage."""
-        hogs: List[Dict[str, Any]] = []
+        hogs: list[dict[str, Any]] = []
         try:
             for proc in psutil.process_iter(['pid', 'name', 'memory_info']):
                 try:
@@ -97,7 +98,7 @@ class ProactiveSystemGuard:
             "timestamp": time.time()
         }
 
-    def kill_process(self, pid: int) -> Dict[str, Any]:
+    def kill_process(self, pid: int) -> dict[str, Any]:
         """Terminates a process by PID after immunity verification."""
         try:
             proc = psutil.Process(pid)
@@ -119,7 +120,7 @@ class ProactiveSystemGuard:
             except Exception as kill_err:
                 return {"success": False, "message": f"Failed to kill PID {pid}: {kill_err}"}
 
-    def auto_heal_anomalies(self, kill_rogue_processes: bool = False) -> Dict[str, Any]:
+    def auto_heal_anomalies(self, kill_rogue_processes: bool = False) -> dict[str, Any]:
         """Proactively identifies resource hogs and executes or proposes remediation."""
         res = self.check_system_resources()
         hogs = res.get("hogs", [])

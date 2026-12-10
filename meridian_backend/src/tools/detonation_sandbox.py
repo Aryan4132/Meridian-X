@@ -4,7 +4,7 @@ Detonates untrusted email attachments in an ephemeral isolated sandbox to inspec
 """
 
 import os
-from typing import Dict, Any
+
 
 def detonate_attachment_sample(file_path: str) -> str:
     """

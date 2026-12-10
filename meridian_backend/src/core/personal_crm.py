@@ -3,14 +3,15 @@ meridian_backend/src/core/personal_crm.py — BUTLER-02 Production Backend Modul
 Personal CRM & VIP Occasion Sentinel
 """
 
-import time
 import logging
-from typing import Dict, Any, List, Optional
+import time
+from typing import Any
+
 from database import get_sqlite_conn
 
 logger = logging.getLogger("meridian_personal_crm")
 
-_CRM_CONTACTS_MEMORY: List[Dict[str, Any]] = [
+_CRM_CONTACTS_MEMORY: list[dict[str, Any]] = [
     {
         "id": "crm_01",
         "name": "Sarah Jenkins",
@@ -35,9 +36,9 @@ _CRM_CONTACTS_MEMORY: List[Dict[str, Any]] = [
 def add_crm_contact(
     name: str,
     relationship: str = "Colleague",
-    birthday: Optional[str] = None,
+    birthday: str | None = None,
     notes: str = ""
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Adds or updates a contact record in Personal CRM."""
     cid = f"crm_{int(time.time()*1000)}"
     contact = {
@@ -67,7 +68,7 @@ def add_crm_contact(
     return {"success": True, "contact": contact}
 
 
-def check_crm_occasions() -> Dict[str, Any]:
+def check_crm_occasions() -> dict[str, Any]:
     """
     BUTLER-02: Scans upcoming birthdays / anniversaries and silent VIP contacts (>30 days silent).
     Generates gift recommendations and proactive follow-up nudges.
@@ -102,6 +103,6 @@ def check_crm_occasions() -> Dict[str, Any]:
     }
 
 
-def list_crm_contacts() -> List[Dict[str, Any]]:
+def list_crm_contacts() -> list[dict[str, Any]]:
     """Return list of Personal CRM contacts."""
     return _CRM_CONTACTS_MEMORY

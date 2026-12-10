@@ -1,8 +1,11 @@
-import os
-import unittest
-import sys
+import importlib
 import json
+import os
 import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
 from unittest.mock import patch
 
 # Add meridian_backend directory to Python path
@@ -11,17 +14,23 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 class TestTools(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.test_dir = os.path.abspath("test_tools_dir")
+        cls._orig_data_dir = os.environ.get("MERIDIAN_DATA_DIR")
+        cls.test_dir = tempfile.mkdtemp(prefix="meridian_test_tools_")
         os.environ["MERIDIAN_DATA_DIR"] = cls.test_dir
-        
-        # Override workspace CWD for test environment
+
         if "src.core.config" in sys.modules:
-            del sys.modules["src.core.config"]
+            importlib.reload(sys.modules["src.core.config"])
 
     @classmethod
     def tearDownClass(cls):
         if os.path.exists(cls.test_dir):
-            shutil.rmtree(cls.test_dir)
+            shutil.rmtree(cls.test_dir, ignore_errors=True)
+        if cls._orig_data_dir is not None:
+            os.environ["MERIDIAN_DATA_DIR"] = cls._orig_data_dir
+        elif "MERIDIAN_DATA_DIR" in os.environ:
+            del os.environ["MERIDIAN_DATA_DIR"]
+        if "src.core.config" in sys.modules:
+            importlib.reload(sys.modules["src.core.config"])
 
     def test_tool_registry(self):
         from src.tools.registry import TOOL_REGISTRY
@@ -88,14 +97,27 @@ class TestTools(unittest.TestCase):
     def test_git_snapshot_and_rollback(self):
         from src.tools.developer import git_create_snapshot, git_rollback
         from src.tools.registry import TOOL_REGISTRY
-        
+
         self.assertIn("git_create_snapshot", TOOL_REGISTRY)
         self.assertIn("git_rollback", TOOL_REGISTRY)
-        
-        # Test creating snapshot on current repo
-        res_snap = git_create_snapshot(".")
-        self.assertTrue(isinstance(res_snap, str))
-        self.assertTrue("Snapshot" in res_snap or "clean" in res_snap)
+
+        with tempfile.TemporaryDirectory(prefix="meridian_git_snap_") as tmp_repo:
+            subprocess.run(["git", "init"], cwd=tmp_repo, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["git", "config", "user.email", "ci@meridian.local"], cwd=tmp_repo, check=True)
+            subprocess.run(["git", "config", "user.name", "Meridian CI"], cwd=tmp_repo, check=True)
+            readme = os.path.join(tmp_repo, "README.md")
+            with open(readme, "w", encoding="utf-8") as f:
+                f.write("init\n")
+            subprocess.run(["git", "add", "README.md"], cwd=tmp_repo, check=True)
+            subprocess.run(["git", "commit", "-m", "init"], cwd=tmp_repo, check=True, stdout=subprocess.DEVNULL)
+
+            res_clean = git_create_snapshot(tmp_repo)
+            self.assertIn("clean", res_clean)
+
+            with open(readme, "w", encoding="utf-8") as f:
+                f.write("modified\n")
+            res_dirty = git_create_snapshot(tmp_repo)
+            self.assertIn("Snapshot", res_dirty)
 
 
 if __name__ == "__main__":

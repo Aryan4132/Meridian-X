@@ -9,7 +9,6 @@ imports keep working.
 import logging
 import os
 import re
-from typing import Optional
 
 logger = logging.getLogger("meridian_llm_provider")
 
@@ -54,21 +53,11 @@ def get_ollama_host() -> str:
         from database import get_ollama_client_host
         return get_ollama_client_host()
     except Exception:
-        host = os.getenv("OLLAMA_HOST")
-        if not host:
-            host = "http://localhost:11434"
-        if host == "0.0.0.0":
-            return "http://127.0.0.1:11434"
-        if host.startswith("0.0.0.0:"):
-            return f"http://127.0.0.1:{host.split(':')[1]}"
-        if "0.0.0.0" in host:
-            return host.replace("0.0.0.0", "127.0.0.1")
-        if not host.startswith("http://") and not host.startswith("https://"):
-            return f"http://{host}"
-        return host
+        from src.core.config import normalize_ollama_host
+        return normalize_ollama_host(os.getenv("OLLAMA_HOST") or "http://localhost:11434")
 
 
-def get_api_key(provider: str) -> Optional[str]:
+def get_api_key(provider: str) -> str | None:
     """Retrieves the API key for a provider."""
     try:
         from src.core.vault import vault_get

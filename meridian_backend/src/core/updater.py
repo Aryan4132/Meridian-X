@@ -3,18 +3,18 @@ updater.py — Self-Updater with Safe Swap & Health Probe Rollback (OPS-01)
 Handles version check, release download, SHA256 checksum verification, binary swap, and 15s health probe auto-rollback.
 """
 
-import os
-import sys
-import time
-import shutil
 import hashlib
 import logging
+import os
+import shutil
+import time
+from typing import Any
+
 import httpx
-from typing import Dict, Any, Tuple, Optional
 
 logger = logging.getLogger("meridian_updater")
 
-CURRENT_VERSION = "0.1.8"
+CURRENT_VERSION = "0.1.9"
 GITHUB_RELEASES_URL = "https://api.github.com/repos/Aryan4132/Meridian-X/releases/latest"
 
 
@@ -24,7 +24,7 @@ class SystemUpdater:
     def __init__(self, version: str = CURRENT_VERSION):
         self.current_version = version
 
-    def check_for_updates(self) -> Dict[str, Any]:
+    def check_for_updates(self) -> dict[str, Any]:
         """Checks GitHub releases API or manifest for newer release tag."""
         try:
             res = httpx.get(GITHUB_RELEASES_URL, timeout=5.0, headers={"User-Agent": "Meridian-X-Updater"})
@@ -69,7 +69,7 @@ class SystemUpdater:
         calculated = h.hexdigest().lower()
         return calculated == expected_sha256.lower().strip()
 
-    def safe_swap_binary(self, target_binary: str, new_binary: str) -> Tuple[bool, str]:
+    def safe_swap_binary(self, target_binary: str, new_binary: str) -> tuple[bool, str]:
         """Backs up existing target binary to target.bak and replaces with new binary."""
         if not os.path.exists(new_binary):
             return False, "New binary asset file does not exist."
@@ -112,7 +112,7 @@ class SystemUpdater:
                         logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
             return False, str(e)
 
-    def health_probe_rollback(self, target_binary: str, backup_binary: str, health_url: Optional[str] = None, timeout_seconds: float = 15.0) -> bool:
+    def health_probe_rollback(self, target_binary: str, backup_binary: str, health_url: str | None = None, timeout_seconds: float = 15.0) -> bool:
         if health_url is None:
             port = os.getenv("PORT", os.getenv("MERIDIAN_PORT", "4132"))
             health_url = f"http://127.0.0.1:{port}/api/health"

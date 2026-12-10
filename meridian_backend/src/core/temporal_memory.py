@@ -3,20 +3,20 @@ temporal_memory.py — Temporal Memory Graph Engine (BK-25)
 Tracks entity evolution over time with timestamped memory nodes, relationship edges, and time-decay relevance scoring.
 """
 
-import time
 import math
-from typing import Dict, Any, List, Optional
+import time
+from typing import Any
 
 
 class TemporalMemoryGraph:
     """Time-aware knowledge graph tracking project entity states and temporal decay."""
 
     def __init__(self, decay_lambda: float = 0.0001):
-        self.nodes: Dict[str, Dict[str, Any]] = {}
-        self.edges: List[Dict[str, Any]] = []
+        self.nodes: dict[str, dict[str, Any]] = {}
+        self.edges: list[dict[str, Any]] = []
         self.decay_lambda = decay_lambda
 
-    def add_event(self, entity_id: str, entity_type: str, state: Dict[str, Any], timestamp: Optional[float] = None) -> str:
+    def add_event(self, entity_id: str, entity_type: str, state: dict[str, Any], timestamp: float | None = None) -> str:
         """Adds a timestamped memory event node for an entity."""
         ts = timestamp or time.time()
         node_id = f"{entity_id}:{ts}"
@@ -42,7 +42,7 @@ class TemporalMemoryGraph:
 
         return node_id
 
-    def add_edge(self, source_id: str, target_id: str, relation: str, timestamp: Optional[float] = None):
+    def add_edge(self, source_id: str, target_id: str, relation: str, timestamp: float | None = None):
         """Adds a timestamped relationship edge between two memory nodes."""
         ts = timestamp or time.time()
         self.edges.append({
@@ -52,7 +52,7 @@ class TemporalMemoryGraph:
             "timestamp": ts
         })
 
-    def calculate_temporal_relevance(self, node_id: str, current_time: Optional[float] = None) -> float:
+    def calculate_temporal_relevance(self, node_id: str, current_time: float | None = None) -> float:
         """Calculates exponential time-decay score S(t) = S0 * e^(-lambda * dt)."""
         if node_id not in self.nodes:
             return 0.0
@@ -63,7 +63,7 @@ class TemporalMemoryGraph:
         decay_score = math.exp(-self.decay_lambda * dt)
         return round(decay_score, 4)
 
-    def query_entity_history(self, entity_id: str) -> List[Dict[str, Any]]:
+    def query_entity_history(self, entity_id: str) -> list[dict[str, Any]]:
         """Queries timeline history for a specific entity sorted by timestamp."""
         entity_nodes = [
             node for node in self.nodes.values()
@@ -89,7 +89,7 @@ class TemporalMemoryGraph:
 # Global Temporal Memory Graph Instance
 temporal_graph = TemporalMemoryGraph()
 
-def capture_voice_thought(transcript: str, tags: Optional[List[str]] = None) -> Dict[str, Any]:
+def capture_voice_thought(transcript: str, tags: list[str] | None = None) -> dict[str, Any]:
     """BUTLER-25: Captures instant voice thought, auto-tags keywords, and indexes in temporal graph."""
     if not transcript:
         return {"status": "error", "message": "Transcript cannot be empty."}
@@ -117,7 +117,7 @@ def capture_voice_thought(transcript: str, tags: Optional[List[str]] = None) -> 
         "message": f"Voice thought captured and tagged: [{', '.join(extracted_tags)}]"
     }
 
-def query_voice_thoughts(query_tag: str = "") -> List[Dict[str, Any]]:
+def query_voice_thoughts(query_tag: str = "") -> list[dict[str, Any]]:
     """BUTLER-25: Queries captured voice thoughts with temporal decay relevance scoring."""
     now = time.time()
     results = []

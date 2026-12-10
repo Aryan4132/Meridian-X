@@ -5,9 +5,9 @@ Background AST semantic synthesizer building real-time project intent knowledge 
 
 import os
 import time
-import math
-from typing import Dict, Any, List, Optional
-from src.core.code_graph import parse_python_ast, search_codebase_symbols
+from typing import Any
+
+from src.core.code_graph import parse_python_ast
 
 
 class NeuralRAGSynthesizer:
@@ -17,21 +17,21 @@ class NeuralRAGSynthesizer:
     a real-time project intent graph for zero-latency neural RAG queries.
     """
 
-    def __init__(self, workspace_dir: Optional[str] = None):
+    def __init__(self, workspace_dir: str | None = None):
         from src.core.history_manager import find_workspace_root
         self.workspace_dir = workspace_dir or find_workspace_root()
-        self.intent_nodes: List[Dict[str, Any]] = []
-        self.intent_links: List[Dict[str, Any]] = []
+        self.intent_nodes: list[dict[str, Any]] = []
+        self.intent_links: list[dict[str, Any]] = []
         self.last_indexed_time: float = 0.0
 
-    def build_intent_graph(self) -> Dict[str, Any]:
+    def build_intent_graph(self) -> dict[str, Any]:
         """
         Scans workspace AST symbols and constructs semantic intent concepts & relationships.
         """
         start_time = time.time()
         nodes = []
         links = []
-        concept_map: Dict[str, List[str]] = {}
+        concept_map: dict[str, list[str]] = {}
 
         exclude_dirs = {"venv", ".venv", "env", "node_modules", ".git", "build", "dist", "__pycache__"}
 
@@ -82,7 +82,7 @@ class NeuralRAGSynthesizer:
             "links": links
         }
 
-    def query_intent(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
+    def query_intent(self, query: str, top_k: int = 5) -> list[dict[str, Any]]:
         """
         Performs semantic intent lookup across indexed project intent graph.
         """
@@ -112,7 +112,7 @@ class NeuralRAGSynthesizer:
         scored_nodes.sort(key=lambda x: x[0], reverse=True)
         return [node for _, node in scored_nodes[:top_k]]
 
-    def get_intent_graph(self) -> Dict[str, Any]:
+    def get_intent_graph(self) -> dict[str, Any]:
         """Returns active project intent graph."""
         if not self.intent_nodes:
             self.build_intent_graph()
@@ -125,7 +125,7 @@ class NeuralRAGSynthesizer:
 
 
 # Global Neural RAG singleton
-_neural_rag_instance: Optional[NeuralRAGSynthesizer] = None
+_neural_rag_instance: NeuralRAGSynthesizer | None = None
 
 
 def get_neural_rag_synthesizer() -> NeuralRAGSynthesizer:

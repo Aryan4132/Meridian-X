@@ -1,10 +1,12 @@
-import threading
-import time
+import logging
 import os
 import sys
-import logging
-from typing import Optional, Tuple, Any
+import threading
+import time
+from typing import Any
+
 import numpy as np
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -70,7 +72,7 @@ def is_in_debounce_cooldown(cooldown_sec: float = 1.0) -> bool:
     global _last_trigger_time
     return (time.time() - _last_trigger_time) < cooldown_sec
 
-def get_input_device_index() -> Optional[int]:
+def get_input_device_index() -> int | None:
     """Resolves target input device index from user profile with graceful fallback to default."""
     if sd is None:
         return None
@@ -122,7 +124,7 @@ def resume_wakeword():
     WAKEWORD_PAUSED = False
     logger.info("[Wake Word] Resumed monitoring.")
 
-def resolve_wakeword_model(wakeword_filename: str = "hey_meridian.onnx") -> Tuple[Optional[str], str]:
+def resolve_wakeword_model(wakeword_filename: str = "hey_meridian.onnx") -> tuple[str | None, str]:
     """
     Resolves the wake word model path with graceful fallback cascade:
     1. Custom ONNX file (absolute or workspace root).
@@ -157,7 +159,7 @@ def evaluate_audio_chunk(
     audio_data: np.ndarray,
     sample_rate: int = 16000,
     engine: str = "silero_vad",
-    oww_model: Optional[Any] = None
+    oww_model: Any | None = None
 ) -> float:
     """Evaluates audio chunk using openWakeWord or neural Silero VAD detector with graceful fallback."""
     if oww_model is not None:

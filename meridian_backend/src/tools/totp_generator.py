@@ -3,12 +3,12 @@ Built-in TOTP 2FA Generator (SEC-32)
 RFC-6238 time-based 2FA token generator integrated with encrypted vault storage.
 """
 
-import time
-import hmac
-import hashlib
-import struct
 import base64
-from typing import Dict, Any
+import hashlib
+import hmac
+import struct
+import time
+
 
 def generate_totp_code(secret_b32: str, time_step: int = 30, digits: int = 6) -> str:
     """

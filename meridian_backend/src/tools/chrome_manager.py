@@ -1,14 +1,16 @@
-import os
-import sys
 import json
+import os
 import shutil
 import subprocess
+import sys
 import time
 import urllib.request
-from typing import Optional, Dict, Any, List
+from typing import Any
+
 from database import get_user_preference
 
-def find_browser_executable(browser: str = "chrome") -> Optional[str]:
+
+def find_browser_executable(browser: str = "chrome") -> str | None:
     """Resolves installed browser executable path (Chrome, Edge, Brave, Chromium) across platforms."""
     b_type = (browser or "chrome").lower()
 
@@ -78,11 +80,11 @@ def find_browser_executable(browser: str = "chrome") -> Optional[str]:
     # General PATH fallback
     return shutil.which(browser)
 
-def find_chrome_executable() -> Optional[str]:
+def find_chrome_executable() -> str | None:
     """Resolves installed Google Chrome binary path across Windows, macOS, and Linux."""
     return find_browser_executable("chrome") or find_browser_executable("auto")
 
-def detect_cdp_browser(host: str = "127.0.0.1", ports: Optional[List[int]] = None) -> Optional[Dict[str, Any]]:
+def detect_cdp_browser(host: str = "127.0.0.1", ports: list[int] | None = None) -> dict[str, Any] | None:
     """Detects if any browser (Chrome, Edge, Brave, etc.) is currently running with remote debugging enabled."""
     target_ports = ports or [9222, 9223, 9224]
     for port in target_ports:
@@ -135,8 +137,8 @@ def launch_browser_in_debug_mode(
     port: int = 9222,
     browser: str = "chrome",
     url: str = "about:blank",
-    profile_dir: Optional[str] = None
-) -> Dict[str, Any]:
+    profile_dir: str | None = None
+) -> dict[str, Any]:
     """Launches Chrome or any Chromium browser in remote debugging mode with persistent profile (not guest mode)."""
     # 1. Check if browser is already active on this port
     existing = detect_cdp_browser(ports=[port])
@@ -211,14 +213,14 @@ def launch_browser_in_debug_mode(
         "message": f"Started {browser} with remote-debugging-port={port} (CDP readiness check pending)"
     }
 
-def launch_chrome_with_profile(url: str = "https://music.youtube.com", profile_dir: Optional[str] = None) -> str:
+def launch_chrome_with_profile(url: str = "https://music.youtube.com", profile_dir: str | None = None) -> str:
     """Launches Google Chrome with persistent user profile directory in debugging mode."""
     res = launch_browser_in_debug_mode(port=9222, browser="chrome", url=url, profile_dir=profile_dir)
     if res.get("success"):
         return f"{res.get('message')} - Navigated to: {url}"
     return f"Failed to launch Chrome with profile: {res.get('error')}"
 
-def get_chrome_profile_status() -> Dict[str, Any]:
+def get_chrome_profile_status() -> dict[str, Any]:
     """Returns status of Chrome executable, CDP debug connection, and user profile configuration."""
     chrome_path = find_chrome_executable()
     user_data = get_chrome_user_data_dir()

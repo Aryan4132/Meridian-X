@@ -1,9 +1,10 @@
 import asyncio
-from typing import Dict, List, Any
+from typing import Any
+
 
 class LocalEventBus:
     def __init__(self):
-        self._subscribers: Dict[str, List[asyncio.Queue]] = {}
+        self._subscribers: dict[str, list[asyncio.Queue]] = {}
 
     def subscribe(self, topic: str) -> asyncio.Queue:
         # BUG-75 fix: Note that subscribe() must only be called from an async context

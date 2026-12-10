@@ -2,12 +2,13 @@ import logging
 import os
 import re
 import time
-import numpy as np
-from typing import List, Dict, Any
+from typing import Any
 
+import numpy as np
+
+import src.db.vectors as vectors
 from src.db.connection import get_db_cursor, get_sqlite_conn
 from src.db.embeddings import get_embedding, normalize_vector
-import src.db.vectors as vectors
 
 TRANSIENT_CONVERSATION_PHRASES = {
     "try again", "retry", "redo", "again", "try again.", "retry.", "redo.",
@@ -55,7 +56,7 @@ def add_to_conversations(role: str, content: str, summary: str = ""):
         except Exception as e:
             print("[Conversations Log] Turbovec index save failed:", e)
 
-def get_conversation_history(limit: int = 10) -> List[Dict[str, Any]]:
+def get_conversation_history(limit: int = 10) -> list[dict[str, Any]]:
     """Retrieves recent conversation turns in chronological order."""
     conn = None
     try:

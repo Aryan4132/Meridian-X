@@ -1,30 +1,31 @@
+import asyncio
+import json
 import logging
 import os
-import sys
-import json
-import asyncio
-from typing import Dict, Any, List, Optional, Callable
+from collections.abc import Callable
+from typing import Any
+
 
 class LspClient:
     def __init__(self, executable_path: str, root_dir: str):
         self.executable_path = os.path.abspath(executable_path)
         self.root_dir = os.path.abspath(root_dir)
-        self.process: Optional[asyncio.subprocess.Process] = None
-        self._read_task: Optional[asyncio.Task] = None
+        self.process: asyncio.subprocess.Process | None = None
+        self._read_task: asyncio.Task | None = None
         self._next_id = 1
-        self._pending_requests: Dict[int, asyncio.Future] = {}
-        self._notification_callbacks: Dict[str, List[Callable[[Dict[str, Any]], None]]] = {}
-        self._open_documents: Dict[str, int] = {} # filepath -> version
-        self.diagnostics: Dict[str, List[Dict[str, Any]]] = {}
+        self._pending_requests: dict[int, asyncio.Future] = {}
+        self._notification_callbacks: dict[str, list[Callable[[dict[str, Any]], None]]] = {}
+        self._open_documents: dict[str, int] = {} # filepath -> version
+        self.diagnostics: dict[str, list[dict[str, Any]]] = {}
         self.register_callback("textDocument/publishDiagnostics", self._handle_diagnostics)
 
-    def _handle_diagnostics(self, params: Dict[str, Any]):
+    def _handle_diagnostics(self, params: dict[str, Any]):
         uri = params.get("uri")
         diagnostics = params.get("diagnostics", [])
         if uri:
             self.diagnostics[uri] = diagnostics
 
-    def register_callback(self, method: str, callback: Callable[[Dict[str, Any]], None]):
+    def register_callback(self, method: str, callback: Callable[[dict[str, Any]], None]):
         """Register a callback for server notifications (e.g., publishDiagnostics)."""
         if method not in self._notification_callbacks:
             self._notification_callbacks[method] = []
@@ -92,7 +93,7 @@ class LspClient:
         await self.send_notification("initialized", {})
         print("[LSP Client] Handshake complete.")
 
-    async def send_request(self, method: str, params: Dict[str, Any], timeout: float = 5.0) -> Any:
+    async def send_request(self, method: str, params: dict[str, Any], timeout: float = 5.0) -> Any:
         if not self.process or self.process.stdin is None:
             raise RuntimeError("LSP Server is not running.")
             
@@ -110,7 +111,7 @@ class LspClient:
         }
         
         payload = json.dumps(msg).encode('utf-8')
-        headers = f"Content-Length: {len(payload)}\r\n\r\n".encode('utf-8')
+        headers = f"Content-Length: {len(payload)}\r\n\r\n".encode()
         
         self.process.stdin.write(headers + payload)
         await self.process.stdin.drain()
@@ -124,7 +125,7 @@ class LspClient:
             self._pending_requests.pop(req_id, None)
             raise TimeoutError(f"LSP Request '{method}' (id={req_id}) timed out.")
 
-    async def send_notification(self, method: str, params: Dict[str, Any]):
+    async def send_notification(self, method: str, params: dict[str, Any]):
         if not self.process or self.process.stdin is None:
             raise RuntimeError("LSP Server is not running.")
             
@@ -135,7 +136,7 @@ class LspClient:
         }
         
         payload = json.dumps(msg).encode('utf-8')
-        headers = f"Content-Length: {len(payload)}\r\n\r\n".encode('utf-8')
+        headers = f"Content-Length: {len(payload)}\r\n\r\n".encode()
         
         self.process.stdin.write(headers + payload)
         await self.process.stdin.drain()
@@ -170,7 +171,7 @@ class LspClient:
         except Exception as e:
             print(f"[LSP Client] Read loop exception: {e}")
 
-    def _handle_message(self, msg: Dict[str, Any]):
+    def _handle_message(self, msg: dict[str, Any]):
         if "id" in msg:
             msg_id = msg["id"]
             future = self._pending_requests.pop(msg_id, None)
@@ -235,7 +236,7 @@ class LspClient:
 
     # --- Feature Navigation APIs ---
 
-    async def get_definition(self, filepath: str, line: int, char: int) -> List[Dict[str, Any]]:
+    async def get_definition(self, filepath: str, line: int, char: int) -> list[dict[str, Any]]:
         """Query definition coordinates for a symbol at a specific line and character (0-indexed)."""
         uri = self._file_uri(filepath)
         params = {
@@ -249,7 +250,7 @@ class LspClient:
             return res
         return [res] # Singular location object returned sometimes
 
-    async def get_references(self, filepath: str, line: int, char: int, include_declaration: bool = True) -> List[Dict[str, Any]]:
+    async def get_references(self, filepath: str, line: int, char: int, include_declaration: bool = True) -> list[dict[str, Any]]:
         """Query all references to a symbol at a specific line and character (0-indexed)."""
         uri = self._file_uri(filepath)
         params = {
@@ -260,7 +261,7 @@ class LspClient:
         res = await self.send_request("textDocument/references", params)
         return res or []
 
-    async def get_hover(self, filepath: str, line: int, char: int) -> Optional[str]:
+    async def get_hover(self, filepath: str, line: int, char: int) -> str | None:
         """Query hover tooltip documentation for a symbol at a specific line and character (0-indexed)."""
         uri = self._file_uri(filepath)
         params = {

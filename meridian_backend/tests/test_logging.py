@@ -1,25 +1,23 @@
-import os
-import unittest
-import sys
+import importlib
 import logging
+import os
 import shutil
+import sys
+import tempfile
+import unittest
 
 # Add meridian_backend directory to Python path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 class TestLogging(unittest.TestCase):
     def setUp(self):
-        self.test_dir = os.path.abspath("test_logging_dir")
+        self._orig_data_dir = os.environ.get("MERIDIAN_DATA_DIR")
+        self.test_dir = tempfile.mkdtemp(prefix="meridian_test_logging_")
         os.environ["MERIDIAN_DATA_DIR"] = self.test_dir
-        os.makedirs(self.test_dir, exist_ok=True)
-        
-        # Override workspace CWD for test environment pathing
-        if "src.core.config" in sys.modules:
-            del sys.modules["src.core.config"]
-        if "src.core.logging_config" in sys.modules:
-            del sys.modules["src.core.logging_config"]
-        if "src.core.audit_logger" in sys.modules:
-            del sys.modules["src.core.audit_logger"]
+
+        for mod in ("src.core.config", "src.core.logging_config", "src.core.audit_logger"):
+            if mod in sys.modules:
+                importlib.reload(sys.modules[mod])
 
     def tearDown(self):
         # Shutdown logging to release handles first
@@ -28,19 +26,19 @@ class TestLogging(unittest.TestCase):
             shutdown_logger()
         except Exception:
             pass
-            
-        # Clean up directory
+
         if os.path.exists(self.test_dir):
-            try:
-                shutil.rmtree(self.test_dir)
-            except Exception as e:
-                print(f"Failed to clean up test directory: {e}")
-                
-        # Clean up environment variables
-        if "MERIDIAN_DATA_DIR" in os.environ:
+            shutil.rmtree(self.test_dir, ignore_errors=True)
+
+        if self._orig_data_dir is not None:
+            os.environ["MERIDIAN_DATA_DIR"] = self._orig_data_dir
+        elif "MERIDIAN_DATA_DIR" in os.environ:
             del os.environ["MERIDIAN_DATA_DIR"]
-            
-        # Reset logging system to default state
+
+        for mod in ("src.core.config", "src.core.logging_config", "src.core.audit_logger"):
+            if mod in sys.modules:
+                importlib.reload(sys.modules[mod])
+
         root_logger = logging.getLogger()
         for handler in list(root_logger.handlers):
             root_logger.removeHandler(handler)
@@ -48,10 +46,9 @@ class TestLogging(unittest.TestCase):
     def test_setup_logger_creates_file(self):
         from src.core.logging_config import setup_logger, shutdown_logger
         
-        # Setup logging
         log_file = setup_logger()
         self.assertTrue(os.path.exists(log_file))
-        self.assertIn("test_logging_dir", log_file)
+        self.assertIn(os.path.basename(self.test_dir), log_file)
         
         # Write log
         logging.info("Meridian-X logging test success message")
@@ -76,7 +73,7 @@ class TestLogging(unittest.TestCase):
         from src.core.audit_logger import get_audit_log_path, log_sensitive_action
         
         audit_path = get_audit_log_path()
-        self.assertIn("test_logging_dir", audit_path)
+        self.assertIn(os.path.basename(self.test_dir), audit_path)
         
         # Log action
         log_sensitive_action(

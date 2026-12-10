@@ -1,7 +1,7 @@
 import os
 import secrets
-from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, HTTPException, Request, Depends
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from src.api.deps import limiter
@@ -14,9 +14,9 @@ class CustomVaultKeyRequest(BaseModel):
     name: str
     env_var: str
     api_key: str
-    base_url: Optional[str] = ""
-    category: Optional[str] = "LLM Provider"
-    passphrase: Optional[str] = "DEFAULT_VAULT_PASS"
+    base_url: str | None = ""
+    category: str | None = "LLM Provider"
+    passphrase: str | None = "DEFAULT_VAULT_PASS"
 
 class OAuthAuthorizeRequest(BaseModel):
     provider: str
@@ -26,7 +26,7 @@ class OAuthCallbackRequest(BaseModel):
     state: str
     code: str
     provider: str
-    redirect_uri: Optional[str] = "http://localhost:3000/oauth/callback"
+    redirect_uri: str | None = "http://localhost:3000/oauth/callback"
 
 class OAuthConfigRequest(BaseModel):
     provider: str
@@ -48,7 +48,7 @@ def post_rotate_api_key(request: Request):
 @router.get("/api/security/audit")
 def api_security_audit():
     try:
-        from src.tools.security_auditor import run_port_scan, run_credential_leak_check, run_security_audit
+        from src.tools.security_auditor import run_credential_leak_check, run_port_scan, run_security_audit
         ports = run_port_scan()
         leaks = run_credential_leak_check()
         report = run_security_audit()
@@ -105,7 +105,7 @@ async def get_oauth_providers_api():
 @router.post("/api/auth/oauth/authorize")
 async def authorize_oauth_flow_api(payload: OAuthAuthorizeRequest):
     """SEC-25: Generates PKCE code challenge and state token for OAuth flow."""
-    from src.core.oauth_manager import create_pkce_auth_state, OAUTH_PROVIDERS, get_oauth_client_id
+    from src.core.oauth_manager import OAUTH_PROVIDERS, create_pkce_auth_state, get_oauth_client_id
     if payload.provider not in OAUTH_PROVIDERS:
         raise HTTPException(status_code=400, detail=f"Unsupported OAuth provider '{payload.provider}'")
         
@@ -143,7 +143,7 @@ async def save_oauth_config_api(payload: OAuthConfigRequest):
 @router.post("/api/auth/oauth/callback")
 async def handle_oauth_callback_api(payload: OAuthCallbackRequest):
     """SEC-25: Completes OAuth PKCE code exchange, saves tokens in vault, issues Meridian JWT."""
-    from src.core.oauth_manager import pop_pkce_state, save_oauth_tokens, create_jwt_token
+    from src.core.oauth_manager import create_jwt_token, pop_pkce_state, save_oauth_tokens
     pkce_state = pop_pkce_state(payload.state)
     if not pkce_state:
         raise HTTPException(status_code=400, detail="Invalid or expired OAuth state token")
@@ -168,7 +168,7 @@ async def handle_oauth_callback_api(payload: OAuthCallbackRequest):
 @router.get("/api/auth/oauth/status")
 async def get_oauth_connections_status_api():
     """SEC-25: Returns connection status for all external OAuth services."""
-    from src.core.oauth_manager import get_oauth_tokens, OAUTH_PROVIDERS
+    from src.core.oauth_manager import OAUTH_PROVIDERS, get_oauth_tokens
     status_dict = {}
     for provider in OAUTH_PROVIDERS.keys():
         tokens = get_oauth_tokens(provider)
@@ -181,8 +181,8 @@ async def get_oauth_connections_status_api():
 @router.post("/api/auth/google/app-password", dependencies=[Depends(require_permission(["admin", "user"]))])
 async def save_google_app_password_api(payload: GoogleAppPasswordRequest):
     """Saves Gmail App Password into security vault and marks Google service connected."""
-    from src.core.vault import save_secret
     from src.core.oauth_manager import save_oauth_tokens
+    from src.core.vault import save_secret
     
     clean_email = payload.email.strip()
     clean_pass = payload.app_password.strip().replace(" ", "")

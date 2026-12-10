@@ -1,8 +1,11 @@
 import logging
 import os
 import re
+from typing import Any
+
 import numpy as np
-from typing import Optional, List, Any
+
+from src.core.config import normalize_ollama_host
 
 # Global cache for Ollama client
 _cached_ollama_client = None
@@ -18,18 +21,7 @@ def get_ollama_client_host() -> str:
                 host = str(db_host)
         except Exception:
             logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
-    if not host:
-        host = "http://127.0.0.1:11434"
-
-    if host == "0.0.0.0":
-        return "http://127.0.0.1:11434"
-    if host.startswith("0.0.0.0:"):
-        return f"http://127.0.0.1:{host.split(':')[1]}"
-    if "0.0.0.0" in host:
-        return host.replace("0.0.0.0", "127.0.0.1")
-    if not host.startswith("http://") and not host.startswith("https://"):
-        return f"http://{host}"
-    return host
+    return normalize_ollama_host(host)
 
 def get_ollama_client() -> Any:
     """Returns cached Ollama client instance."""
@@ -39,7 +31,7 @@ def get_ollama_client() -> Any:
         _cached_ollama_client = ollama.Client(host=get_ollama_client_host())
     return _cached_ollama_client
 
-def _get_fallback_embedding(text: str, dim: int = 768) -> List[float]:
+def _get_fallback_embedding(text: str, dim: int = 768) -> list[float]:
     """Generates a deterministic in-memory feature-hash vector when remote providers are offline."""
     if not text:
         return [0.0] * dim
@@ -56,7 +48,7 @@ def _get_fallback_embedding(text: str, dim: int = 768) -> List[float]:
         vec = vec / norm
     return vec.tolist()
 
-def _get_openai_embedding(text: str, api_key: str, dim: int = 768, model_name: str = "text-embedding-3-small") -> Optional[List[float]]:
+def _get_openai_embedding(text: str, api_key: str, dim: int = 768, model_name: str = "text-embedding-3-small") -> list[float] | None:
     """Fetches OpenAI embedding using configured model (text-embedding-3-small, text-embedding-3-large, etc)."""
     try:
         import httpx
@@ -74,7 +66,7 @@ def _get_openai_embedding(text: str, api_key: str, dim: int = 768, model_name: s
 
 _cached_fastembed_model = None
 
-def get_embedding(text: str) -> Optional[List[float]]:
+def get_embedding(text: str) -> list[float] | None:
     """Multi-provider embedding generator (OpenAI -> Ollama -> FastEmbed -> In-Memory Fallback)."""
     if not text or not text.strip():
         return None
@@ -139,7 +131,7 @@ def get_embedding(text: str) -> Optional[List[float]]:
 
     return _get_fallback_embedding(text)
 
-def normalize_vector(v: List[float]) -> np.ndarray:
+def normalize_vector(v: list[float]) -> np.ndarray:
     """Normalizes vector to unit length for cosine inner product comparisons."""
     arr = np.array(v, dtype=np.float32)
     norm = np.linalg.norm(arr)

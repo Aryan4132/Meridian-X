@@ -2,9 +2,9 @@
 price_watcher.py — Wishlist Price Watcher (FIN-04)
 """
 
-import time
 import logging
-from typing import List, Dict, Any, Optional
+import time
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -12,9 +12,9 @@ class PriceWatcherSentinel:
     """Tracks e-commerce product pages for price drops with price history sparklines."""
 
     def __init__(self):
-        self._products: Dict[str, Dict[str, Any]] = {}
+        self._products: dict[str, dict[str, Any]] = {}
 
-    def add_product(self, product_id: str, title: str, url: str, target_price: float, current_price: float) -> Dict[str, Any]:
+    def add_product(self, product_id: str, title: str, url: str, target_price: float, current_price: float) -> dict[str, Any]:
         product = {
             "product_id": product_id,
             "title": title,
@@ -32,10 +32,10 @@ class PriceWatcherSentinel:
         logger.info(f"[PriceWatcher] Added product {title} (Target: ${target_price})")
         return product
 
-    def list_products(self) -> List[Dict[str, Any]]:
+    def list_products(self) -> list[dict[str, Any]]:
         return list(self._products.values())
 
-    def check_prices(self) -> List[Dict[str, Any]]:
+    def check_prices(self) -> list[dict[str, Any]]:
         alerts = []
         for pid, prod in self._products.items():
             if prod["current_price"] <= prod["target_price"]:
@@ -51,11 +51,11 @@ class PriceWatcherSentinel:
 # Global instance
 _price_watcher = PriceWatcherSentinel()
 
-def add_watched_product(product_id: str, title: str, url: str, target_price: float, current_price: float) -> Dict[str, Any]:
+def add_watched_product(product_id: str, title: str, url: str, target_price: float, current_price: float) -> dict[str, Any]:
     return _price_watcher.add_product(product_id, title, url, target_price, current_price)
 
-def list_watched_products() -> List[Dict[str, Any]]:
+def list_watched_products() -> list[dict[str, Any]]:
     return _price_watcher.list_products()
 
-def check_price_drops() -> List[Dict[str, Any]]:
+def check_price_drops() -> list[dict[str, Any]]:
     return _price_watcher.check_prices()

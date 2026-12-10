@@ -1,10 +1,12 @@
-import time
-import shutil
 import platform
+import shutil
+import time
+
 import pyperclip
 from bson.objectid import ObjectId
-from typing import List, Dict, Any
+
 from database import get_mongo_db
+
 
 def _check_linux_clipboard_support() -> bool:
     if platform.system() == "Linux":

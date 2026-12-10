@@ -5,18 +5,42 @@ on:
     tags:
       - 'v*'
 
-# ────────────────────────────────────────────────────────────────
-# JOB 1 — Compile Python backend sidecar for each platform
-# Output: sidecar-{windows|macos|linux} GitHub Artifact
-# ────────────────────────────────────────────────────────────────
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-# ────────────────────────────────────────────────────────────────
-# JOB 0 — Build Mobile APK
-# Output: app-release.apk GitHub Release Asset
-# ────────────────────────────────────────────────────────────────
+  # ────────────────────────────────────────────────────────────────
+  # PREFLIGHT — Fail fast on version mismatch before heavy builds
+  # ────────────────────────────────────────────────────────────────
+  verify-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Verify Tag Matches App Versions
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG=$(python3 -c "import json; print(json.load(open('meridian_frontend/package.json'))['version'])")
+          TAURI=$(python3 -c "import json; print(json.load(open('meridian_frontend/src-tauri/tauri.conf.json'))['version'])")
+          CARGO=$(python3 -c "import re; print(re.search(r'(?m)^version\s*=\s*\"([^\"]+)\"', open('meridian_frontend/src-tauri/Cargo.toml').read()).group(1))")
+          PUBSPEC=$(python3 -c "import re; print(re.search(r'(?m)^version:\s*([^+\s]+)', open('meridian_mobile/pubspec.yaml').read()).group(1))")
+          echo "Tag: $TAG | package.json: $PKG | tauri.conf: $TAURI | Cargo.toml: $CARGO | pubspec.yaml: $PUBSPEC"
+          if [ "$PKG" != "$TAG" ] || [ "$TAURI" != "$TAG" ] || [ "$CARGO" != "$TAG" ] || [ "$PUBSPEC" != "$TAG" ]; then
+            echo "::error::Tag v$TAG does not match app versions (package.json=$PKG, tauri.conf=$TAURI, Cargo.toml=$CARGO, pubspec.yaml=$PUBSPEC). Run: python bump_version.py $TAG, commit, re-tag."
+            exit 1
+          fi
+
+  # ────────────────────────────────────────────────────────────────
+  # JOB 0 — Build Mobile APK
+  # Output: meridian-mobile-apk artifact -> GitHub Release Asset
+  # ────────────────────────────────────────────────────────────────
   build-mobile:
-    permissions:
-      contents: write
+    needs: verify-tag
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -32,6 +56,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          cache: true
 
       - name: Accept Android Licenses
         run: yes | flutter doctor --android-licenses || true
@@ -48,14 +73,21 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > meridian_mobile/android/app/upload-keystore.jks
             printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n" \
               "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > meridian_mobile/android/key.properties
+            echo "MERIDIAN_STRICT_RELEASE_SIGNING=true" >> "$GITHUB_ENV"
           else
-            echo "No ANDROID_KEYSTORE_BASE64 secret provided; building with default signing."
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret not configured; building with debug keystore."
           fi
 
       - name: Install Dependencies
         run: |
           cd meridian_mobile
           flutter pub get
+
+      - name: Analyze & Test Mobile
+        run: |
+          cd meridian_mobile
+          flutter analyze --no-fatal-infos
+          flutter test
 
       - name: Make Gradle Wrapper Executable
         run: chmod +x meridian_mobile/android/gradlew
@@ -91,10 +123,11 @@ jobs:
           path: meridian_mobile/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 1
 
+  # ────────────────────────────────────────────────────────────────
+  # JOB 1 — Compile Python backend sidecar for each platform
+  # ────────────────────────────────────────────────────────────────
   build-backend:
-
-    permissions:
-      contents: write
+    needs: verify-tag
     strategy:
       fail-fast: false
       matrix:
@@ -109,109 +142,100 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
-    - name: Checkout Repository
-      uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-    - name: Install Linux System Dependencies
-      if: matrix.platform == 'linux'
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y \
-          portaudio19-dev \
-          libsndfile1 \
-          libffi-dev \
-          libssl-dev \
-          build-essential \
-          libgomp1
+      - name: Install Linux System Dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            portaudio19-dev \
+            libsndfile1 \
+            libffi-dev \
+            libssl-dev \
+            build-essential \
+            libgomp1
 
-    - name: Install macOS System Dependencies
-      if: matrix.platform == 'macos'
-      run: brew install portaudio libsndfile
+      - name: Install macOS System Dependencies
+        if: matrix.platform == 'macos'
+        run: brew install portaudio libsndfile
 
-    - name: Setup Python 3.11
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.11'
-        cache: 'pip'
-        cache-dependency-path: 'meridian_backend/requirements.txt'
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: 'meridian_backend/requirements.txt'
 
-    # FIX: single fail-fast install — previously each failed package was
-    # logged as "Skipped" and the build continued, silently shipping
-    # sidecars missing dependencies.
-    - name: Create Virtualenv & Install Requirements (Windows)
-      if: matrix.platform == 'windows'
-      shell: pwsh
-      run: |
-        cd meridian_backend
-        python -m venv venv
-        .\venv\Scripts\python.exe -m pip install --upgrade pip setuptools wheel
-        .\venv\Scripts\pip.exe install pyinstaller
-        .\venv\Scripts\pip.exe install -r requirements.txt --no-warn-script-location
-        if ($LASTEXITCODE -ne 0) { throw "Backend dependency installation failed" }
+      - name: Create Virtualenv & Install Requirements (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          cd meridian_backend
+          python -m venv venv
+          .\venv\Scripts\python.exe -m pip install --upgrade pip setuptools wheel
+          .\venv\Scripts\pip.exe install pyinstaller
+          .\venv\Scripts\pip.exe install -r requirements.txt --no-warn-script-location
+          if ($LASTEXITCODE -ne 0) { throw "Backend dependency installation failed" }
 
-    - name: Create Virtualenv & Install Requirements (Unix)
-      if: matrix.platform != 'windows'
-      shell: bash
-      run: |
-        cd meridian_backend
-        python -m venv venv
-        ./venv/bin/python -m pip install --upgrade pip setuptools wheel
-        ./venv/bin/pip install pyinstaller
-        ./venv/bin/pip install -r requirements.txt --no-warn-script-location
+      - name: Create Virtualenv & Install Requirements (Unix)
+        if: matrix.platform != 'windows'
+        shell: bash
+        run: |
+          cd meridian_backend
+          python -m venv venv
+          ./venv/bin/python -m pip install --upgrade pip setuptools wheel
+          ./venv/bin/pip install pyinstaller
+          ./venv/bin/pip install -r requirements.txt --no-warn-script-location
 
-    # FIX: import smoke test — catches broken/missing deps BEFORE PyInstaller
-    # bakes them into the released sidecar.
-    - name: Backend Import Smoke Test
-      shell: bash
-      run: |
-        if [ "$RUNNER_OS" = "Windows" ]; then
-          PY=./meridian_backend/venv/Scripts/python.exe
-        else
-          PY=./meridian_backend/venv/bin/python
-        fi
-        $PY - <<'EOF'
-        import importlib
-        mods = ["fastapi", "uvicorn", "httpx", "cryptography", "jwt", "apscheduler", "sqlalchemy", "psutil", "pydantic",
-                "prometheus_client", "yaml", "cv2", "trustme", "requests", "PIL", "supertonic", "turbovec"]
-        missing = []
-        for m in mods:
-            try:
-                importlib.import_module(m)
-            except Exception as e:
-                missing.append(f"{m}: {e}")
-        if missing:
-            raise SystemExit("Missing/broken core dependencies:\n" + "\n".join(missing))
-        print("Core dependency smoke test passed.")
-        EOF
+      - name: Backend Import Smoke Test
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            PY=./meridian_backend/venv/Scripts/python.exe
+          else
+            PY=./meridian_backend/venv/bin/python
+          fi
+          $PY - <<'EOF'
+          import importlib
+          mods = ["fastapi", "uvicorn", "httpx", "cryptography", "jwt", "apscheduler", "sqlalchemy", "psutil", "pydantic",
+                  "prometheus_client", "yaml", "cv2", "trustme", "requests", "PIL", "supertonic", "turbovec"]
+          missing = []
+          for m in mods:
+              try:
+                  importlib.import_module(m)
+              except Exception as e:
+                  missing.append(f"{m}: {e}")
+          if missing:
+              raise SystemExit("Missing/broken core dependencies:\n" + "\n".join(missing))
+          print("Core dependency smoke test passed.")
+          EOF
 
-    # ── Compile sidecar ──
-    - name: Compile Python Backend Sidecar (Windows)
-      if: matrix.platform == 'windows'
-      shell: pwsh
-      run: |
-        .\meridian_backend\venv\Scripts\python.exe build_standalone.py --sidecar-only
+      - name: Compile Python Backend Sidecar (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          .\meridian_backend\venv\Scripts\python.exe build_standalone.py --sidecar-only
 
-    - name: Compile Python Backend Sidecar (Unix)
-      if: matrix.platform != 'windows'
-      shell: bash
-      run: |
-        ./meridian_backend/venv/bin/python build_standalone.py --sidecar-only
+      - name: Compile Python Backend Sidecar (Unix)
+        if: matrix.platform != 'windows'
+        shell: bash
+        run: |
+          ./meridian_backend/venv/bin/python build_standalone.py --sidecar-only
 
-    - name: Upload Sidecar Artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: sidecar-${{ matrix.platform }}
-        path: meridian_frontend/src-tauri/api
-        retention-days: 1
+      - name: Upload Sidecar Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sidecar-${{ matrix.platform }}
+          path: meridian_frontend/src-tauri/api
+          retention-days: 1
 
-# ────────────────────────────────────────────────────────────────
-# JOB 2 — Build Tauri app (embeds sidecar) & publish release
-# All bundles per OS: Windows=NSIS .exe + MSI | macOS=DMG + .app | Linux=DEB + AppImage
-# ────────────────────────────────────────────────────────────────
+  # ────────────────────────────────────────────────────────────────
+  # JOB 2 — Build Tauri app (embeds sidecar) & publish release
+  # ────────────────────────────────────────────────────────────────
   build-tauri:
     needs: build-backend
-    permissions:
-      contents: write
     env:
       CI: true
       APPIMAGE_EXTRACT_AND_RUN: 1
@@ -232,144 +256,134 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
-    - name: Checkout Repository
-      uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-    - name: Verify Tag Matches App Version
-      shell: bash
-      run: |
-        TAG="${GITHUB_REF_NAME#v}"
-        PKG=$(python -c "import json; print(json.load(open('meridian_frontend/package.json'))['version'])")
-        TAURI=$(python -c "import json; print(json.load(open('meridian_frontend/src-tauri/tauri.conf.json'))['version'])")
-        CARGO=$(python -c "import re; print(re.search(r'(?m)^version\s*=\s*\"([^\"]+)\"', open('meridian_frontend/src-tauri/Cargo.toml').read()).group(1))")
-        echo "Tag: $TAG | package.json: $PKG | tauri.conf: $TAURI | Cargo.toml: $CARGO"
-        if [ "$PKG" != "$TAG" ] || [ "$TAURI" != "$TAG" ] || [ "$CARGO" != "$TAG" ]; then
-          echo "::error::Tag v$TAG does not match app version (package.json=$PKG, tauri.conf=$TAURI, Cargo.toml=$CARGO). Run: python bump_version.py $TAG, commit, re-tag."
-          exit 1
-        fi
+      - name: Download Sidecar Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: sidecar-${{ matrix.platform }}
+          path: meridian_frontend/src-tauri/api
 
-    - name: Download Sidecar Artifact
-      uses: actions/download-artifact@v4
-      with:
-        name: sidecar-${{ matrix.platform }}
-        path: meridian_frontend/src-tauri/api
+      - name: Flatten & Verify Sidecar Layout
+        shell: bash
+        run: |
+          echo "=== Verifying meridian_frontend/src-tauri/api contents ==="
+          mkdir -p meridian_frontend/src-tauri/api
+          if [ -d "meridian_frontend/src-tauri/api/api" ]; then
+            echo "Flattening nested api directory..."
+            cp -r meridian_frontend/src-tauri/api/api/* meridian_frontend/src-tauri/api/
+            rm -rf meridian_frontend/src-tauri/api/api
+          fi
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            chmod -R +x meridian_frontend/src-tauri/api
+          fi
+          ls -la meridian_frontend/src-tauri/api
 
-    - name: Flatten & Verify Sidecar Layout
-      shell: bash
-      run: |
-        echo "=== Verifying meridian_frontend/src-tauri/api contents ==="
-        mkdir -p meridian_frontend/src-tauri/api
-        if [ -d "meridian_frontend/src-tauri/api/api" ]; then
-          echo "Flattening nested api directory..."
-          cp -r meridian_frontend/src-tauri/api/api/* meridian_frontend/src-tauri/api/
-          rm -rf meridian_frontend/src-tauri/api/api
-        fi
-        if [ "$RUNNER_OS" != "Windows" ]; then
-          chmod -R +x meridian_frontend/src-tauri/api
-        fi
-        ls -la meridian_frontend/src-tauri/api
+      - name: Install Linux System Dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            pkg-config \
+            build-essential \
+            curl wget file \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            squashfs-tools \
+            fuse3 \
+            libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev \
+            libsoup-3.0-dev \
+            wmctrl xdotool || true
+          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2 || true
 
-    - name: Install Linux System Dependencies
-      if: matrix.platform == 'linux'
-      run: |
-        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-        sudo apt-get update
-        sudo apt-get install -y \
-          libwebkit2gtk-4.1-dev \
-          libgtk-3-dev \
-          pkg-config \
-          build-essential \
-          curl wget file \
-          libssl-dev \
-          libayatana-appindicator3-dev \
-          librsvg2-dev \
-          patchelf \
-          squashfs-tools \
-          fuse3 \
-          libgstreamer1.0-dev \
-          libgstreamer-plugins-base1.0-dev \
-          libsoup-3.0-dev \
-          wmctrl xdotool || true
-        sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2 || true
+      - name: Install macOS System Dependencies
+        if: matrix.platform == 'macos'
+        run: brew install create-dmg || true
 
-    - name: Install macOS System Dependencies
-      if: matrix.platform == 'macos'
-      run: brew install create-dmg || true
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: 'meridian_frontend/package-lock.json'
 
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: 20
-        cache: 'npm'
-        cache-dependency-path: 'meridian_frontend/package-lock.json'
+      - name: Install Frontend Dependencies
+        shell: bash
+        run: |
+          cd meridian_frontend
+          npm ci
 
-    # FIX: use committed lockfile via npm ci — deleting package-lock.json made
-    # every release build resolve fresh versions (non-reproducible artifacts).
-    - name: Install Frontend Dependencies
-      shell: bash
-      run: |
-        cd meridian_frontend
-        npm ci
+      - name: Typecheck Frontend
+        shell: bash
+        run: |
+          cd meridian_frontend
+          npx tsc --noEmit
 
-    - name: Typecheck Frontend
-      shell: bash
-      run: |
-        cd meridian_frontend
-        npx tsc --noEmit
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
 
-    - name: Setup Rust
-      uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust Build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: 'meridian_frontend/src-tauri'
 
-    - name: Cache Rust Build
-      uses: swatinem/rust-cache@v2
-      with:
-        workspaces: 'meridian_frontend/src-tauri'
+      - name: Ensure NSIS + WiX (Windows only)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis -y
+          }
+          if (-not (Get-Command candle -ErrorAction SilentlyContinue) -and -not (Get-Command wix -ErrorAction SilentlyContinue)) {
+            choco install wixtoolset -y
+          }
 
-    - name: Install NSIS + WiX (Windows only)
-      if: matrix.platform == 'windows'
-      shell: pwsh
-      run: choco install nsis wixtoolset -y
+      - name: Clean Previous Release Bundles
+        shell: bash
+        run: |
+          rm -rf meridian_frontend/src-tauri/target/release/bundle
 
-    - name: Clean Previous Release Bundles
-      shell: bash
-      run: |
-        rm -rf meridian_frontend/src-tauri/target/release/bundle
+      - name: Build Tauri App & Upload Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI: true
+          APPIMAGE_EXTRACT_AND_RUN: 1
+          NO_STRIP: true
+          NO_APPSTREAM: 1
+          ARCH: x86_64
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: 'Meridian-X ${{ github.ref_name }}'
+          releaseBody: |
+            ## Meridian-X ${{ github.ref_name }}
 
-    - name: Build Tauri App & Upload Release
-      uses: tauri-apps/tauri-action@v0
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        CI: true
-        APPIMAGE_EXTRACT_AND_RUN: 1
-        NO_STRIP: true
-        NO_APPSTREAM: 1
-        ARCH: x86_64
-      with:
-        tagName: ${{ github.ref_name }}
-        releaseName: 'Meridian-X ${{ github.ref_name }}'
-        releaseBody: |
-          ## Meridian-X ${{ github.ref_name }}
+            Full installer set per platform — bundles the full AI backend and desktop UI.
 
-          Full installer set per platform — bundles the full AI backend and desktop UI.
+            | Platform | Files |
+            |----------|-------|
+            | Windows  | `*-setup.exe` (NSIS installer) + `*.msi` |
+            | macOS    | `*.dmg` + `*.app` bundle |
+            | Linux    | `*.deb` (Debian/Ubuntu package) |
+          releaseDraft: false
+          prerelease: false
+          projectPath: './meridian_frontend'
+          args: ${{ matrix.tauri-args }}
 
-          | Platform | Files |
-          |----------|-------|
-          | Windows  | `*-setup.exe` (NSIS installer) + `*.msi` |
-          | macOS    | `*.dmg` + `*.app` bundle |
-          | Linux    | `*.deb` (Debian/Ubuntu package) |
-        releaseDraft: false
-        prerelease: false
-        projectPath: './meridian_frontend'
-        args: ${{ matrix.tauri-args }}
-
-# ────────────────────────────────────────────────────────────────
-# JOB 3 — Upload Mobile APK to Published Release
-# ────────────────────────────────────────────────────────────────
+  # ────────────────────────────────────────────────────────────────
+  # JOB 3 — Upload Mobile APK to Published Release
+  # ────────────────────────────────────────────────────────────────
   publish-mobile-release:
     needs: [build-tauri, build-mobile]
+    if: success()
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - name: Download APK Artifact
         uses: actions/download-artifact@v4
@@ -381,7 +395,6 @@ jobs:
           APK_FILE=$(find . -name "*.apk" | head -n 1)
           if [ -z "$APK_FILE" ]; then echo "::error::No APK found in artifact"; exit 1; fi
           echo "Found APK at: $APK_FILE"
-          # Versioned asset name, e.g. meridian-x_mobile-v0.1.8.apk
           RELEASE_APK="meridian-x_mobile-${{ github.ref_name }}.apk"
           cp "$APK_FILE" "$RELEASE_APK"
           gh release upload "${{ github.ref_name }}" "$RELEASE_APK" --clobber --repo "${{ github.repository }}"

@@ -21,6 +21,7 @@ import MultiModeTab from './settings/MultiModeTab';
 import SystemGuardTab from './settings/SystemGuardTab';
 import SpendAirGapTab from './settings/SpendAirGapTab';
 import PasswordInput from './settings/PasswordInput';
+import { clearLegacySecretStorage } from './settings/profileSync';
 
 const SETTINGS_TABS = [
   { id: 'models', label: 'AI Models', icon: Cpu },
@@ -136,21 +137,21 @@ export default function Settings() {
   const [availableBrainModels, setAvailableBrainModels] = useState<string[]>([]);
   const [availableOllamaModels, setAvailableOllamaModels] = useState<string[]>([]);
   const [showAllVisionModels, setShowAllVisionModels] = useState(() => localStorage.getItem('meridian_show_all_vision_models') === 'true');
-  const [groqKey, setGroqKey] = useState(() => localStorage.getItem('GROQ_API_KEY') || '');
-  const [openrouterKey, setOpenrouterKey] = useState(() => localStorage.getItem('OPENROUTER_API_KEY') || '');
-  const [mistralKey, setMistralKey] = useState(() => localStorage.getItem('MISTRAL_API_KEY') || '');
-  const [openaiKey, setOpenaiKey] = useState(() => localStorage.getItem('OPENAI_API_KEY') || '');
-  const [anthropicKey, setAnthropicKey] = useState(() => localStorage.getItem('ANTHROPIC_API_KEY') || '');
-  const [geminiKey, setGeminiKey] = useState(() => localStorage.getItem('GEMINI_API_KEY') || '');
-  const [deepseekKey, setDeepseekKey] = useState(() => localStorage.getItem('DEEPSEEK_API_KEY') || '');
+  const [groqKey, setGroqKey] = useState('');
+  const [openrouterKey, setOpenrouterKey] = useState('');
+  const [mistralKey, setMistralKey] = useState('');
+  const [openaiKey, setOpenaiKey] = useState('');
+  const [anthropicKey, setAnthropicKey] = useState('');
+  const [geminiKey, setGeminiKey] = useState('');
+  const [deepseekKey, setDeepseekKey] = useState('');
   const [customBaseUrl, setCustomBaseUrl] = useState(() => localStorage.getItem('CUSTOM_LLM_BASE_URL') || 'http://localhost:8000/v1');
-  const [customApiKey, setCustomApiKey] = useState(() => localStorage.getItem('CUSTOM_LLM_API_KEY') || '');
+  const [customApiKey, setCustomApiKey] = useState('');
   const [customModel, setCustomModel] = useState(() => localStorage.getItem('CUSTOM_LLM_MODEL') || 'custom-model');
-  const [elevenlabsKey, setElevenlabsKey] = useState(() => localStorage.getItem('ELEVENLABS_API_KEY') || '');
-  const [deepgramKey, setDeepgramKey] = useState(() => localStorage.getItem('DEEPGRAM_API_KEY') || '');
-  const [tavilyKey, setTavilyKey] = useState(() => localStorage.getItem('TAVILY_API_KEY') || '');
-  const [discordToken, setDiscordToken] = useState(() => localStorage.getItem('DISCORD_BOT_TOKEN') || '');
-  const [telegramToken, setTelegramToken] = useState(() => localStorage.getItem('TELEGRAM_BOT_TOKEN') || '');
+  const [elevenlabsKey, setElevenlabsKey] = useState('');
+  const [deepgramKey, setDeepgramKey] = useState('');
+  const [tavilyKey, setTavilyKey] = useState('');
+  const [discordToken, setDiscordToken] = useState('');
+  const [telegramToken, setTelegramToken] = useState('');
   const [telegramChatId, setTelegramChatId] = useState(() => localStorage.getItem('TELEGRAM_CHAT_ID') || '');
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'fail'>('idle');
 
@@ -546,9 +547,9 @@ export default function Settings() {
   const [smtpServer, setSmtpServer] = useState(() => localStorage.getItem('SMTP_SERVER') || 'smtp.gmail.com');
   const [smtpPort, setSmtpPort] = useState(() => parseInt(localStorage.getItem('SMTP_PORT') || '587'));
   const [smtpEmail, setSmtpEmail] = useState(() => localStorage.getItem('SMTP_EMAIL') || '');
-  const [smtpPassword, setSmtpPassword] = useState(() => localStorage.getItem('SMTP_PASSWORD') || '');
+  const [smtpPassword, setSmtpPassword] = useState('');
   const [imapServer, setImapServer] = useState(() => localStorage.getItem('IMAP_SERVER') || 'imap.gmail.com');
-  const [mongodbUri, setMongodbUri] = useState(() => localStorage.getItem('MONGODB_URI') || 'mongodb://localhost:27017/meridian_kg');
+  const [mongodbUri, setMongodbUri] = useState('');
   const [logLevel, setLogLevel] = useState(() => localStorage.getItem('MERIDIAN_LOG_LEVEL') || 'INFO');
 
   // Dynamic Secret Vault Keys state
@@ -710,13 +711,17 @@ export default function Settings() {
           if (data.ollama_host) { setOllamaHost(data.ollama_host); localStorage.setItem('OLLAMA_HOST', data.ollama_host); }
           if (data.meridian_model) { setBrainModel(data.meridian_model); localStorage.setItem('MERIDIAN_MODEL', data.meridian_model); setModelName(data.meridian_model); }
           if (data.meridian_vision_model) { setVisionModel(data.meridian_vision_model); localStorage.setItem('MERIDIAN_VISION_MODEL', data.meridian_vision_model); }
-          if (data.openai_key) { setOpenaiKey(data.openai_key); localStorage.setItem('OPENAI_API_KEY', data.openai_key); }
-          if (data.anthropic_key) { setAnthropicKey(data.anthropic_key); localStorage.setItem('ANTHROPIC_API_KEY', data.anthropic_key); }
-          if (data.gemini_key) { setGeminiKey(data.gemini_key); localStorage.setItem('GEMINI_API_KEY', data.gemini_key); }
-          if (data.deepseek_key) { setDeepseekKey(data.deepseek_key); localStorage.setItem('DEEPSEEK_API_KEY', data.deepseek_key); }
-          if (data.tavily_key) { setTavilyKey(data.tavily_key); localStorage.setItem('TAVILY_API_KEY', data.tavily_key); }
-          if (data.discord_token) { setDiscordToken(data.discord_token); localStorage.setItem('DISCORD_BOT_TOKEN', data.discord_token); }
-          if (data.telegram_token) { setTelegramToken(data.telegram_token); localStorage.setItem('TELEGRAM_BOT_TOKEN', data.telegram_token); }
+          if (data.groq_key) setGroqKey(data.groq_key);
+          if (data.openrouter_key) setOpenrouterKey(data.openrouter_key);
+          if (data.mistral_key) setMistralKey(data.mistral_key);
+          if (data.openai_key) setOpenaiKey(data.openai_key);
+          if (data.anthropic_key) setAnthropicKey(data.anthropic_key);
+          if (data.gemini_key) setGeminiKey(data.gemini_key);
+          if (data.deepseek_key) setDeepseekKey(data.deepseek_key);
+          if (data.custom_llm_api_key) setCustomApiKey(data.custom_llm_api_key);
+          if (data.tavily_key) setTavilyKey(data.tavily_key);
+          if (data.discord_token) setDiscordToken(data.discord_token);
+          if (data.telegram_token) setTelegramToken(data.telegram_token);
           if (data.telegram_chat_id) { setTelegramChatId(data.telegram_chat_id); localStorage.setItem('TELEGRAM_CHAT_ID', data.telegram_chat_id); }
 
           if (data.meridian_auditor_model) { setAuditorModel(data.meridian_auditor_model); localStorage.setItem('meridian_auditor_model', data.meridian_auditor_model); }
@@ -741,9 +746,9 @@ export default function Settings() {
           if (data.smtp_server) { setSmtpServer(data.smtp_server); localStorage.setItem('SMTP_SERVER', data.smtp_server); }
           if (data.smtp_port) { setSmtpPort(data.smtp_port); localStorage.setItem('SMTP_PORT', String(data.smtp_port)); }
           if (data.smtp_email) { setSmtpEmail(data.smtp_email); localStorage.setItem('SMTP_EMAIL', data.smtp_email); }
-          if (data.smtp_password) { setSmtpPassword(data.smtp_password); localStorage.setItem('SMTP_PASSWORD', data.smtp_password); }
+          if (data.smtp_password) setSmtpPassword(data.smtp_password);
           if (data.imap_server) { setImapServer(data.imap_server); localStorage.setItem('IMAP_SERVER', data.imap_server); }
-          if (data.mongodb_uri) { setMongodbUri(data.mongodb_uri); localStorage.setItem('MONGODB_URI', data.mongodb_uri); }
+          if (data.mongodb_uri) setMongodbUri(data.mongodb_uri);
           if (data.meridian_log_level) { setLogLevel(data.meridian_log_level); localStorage.setItem('MERIDIAN_LOG_LEVEL', data.meridian_log_level); }
         }
       })
@@ -1002,13 +1007,8 @@ export default function Settings() {
     const entries: Record<string, string> = {
       MERIDIAN_PROVIDER: provider, MERIDIAN_MODEL_SOURCE: modelSource, OLLAMA_HOST: ollamaHost,
       MERIDIAN_MODEL: brainModel, MERIDIAN_VISION_MODEL: visionModel,
-      GROQ_API_KEY: groqKey, OPENROUTER_API_KEY: openrouterKey, MISTRAL_API_KEY: mistralKey,
-      OPENAI_API_KEY: openaiKey, ANTHROPIC_API_KEY: anthropicKey,
-      GEMINI_API_KEY: geminiKey, DEEPSEEK_API_KEY: deepseekKey,
-      CUSTOM_LLM_BASE_URL: customBaseUrl, CUSTOM_LLM_API_KEY: customApiKey, CUSTOM_LLM_MODEL: customModel,
-      ELEVENLABS_API_KEY: elevenlabsKey, DEEPGRAM_API_KEY: deepgramKey,
-      TAVILY_API_KEY: tavilyKey, DISCORD_BOT_TOKEN: discordToken,
-      TELEGRAM_BOT_TOKEN: telegramToken, TELEGRAM_CHAT_ID: telegramChatId,
+      CUSTOM_LLM_BASE_URL: customBaseUrl, CUSTOM_LLM_MODEL: customModel,
+      TELEGRAM_CHAT_ID: telegramChatId,
       GAME_MODE: gameMode ? 'true' : 'false',
       meridian_auditor_model: auditorModel,
       EMBEDDING_MODEL: embeddingModel,
@@ -1029,13 +1029,12 @@ export default function Settings() {
       SMTP_SERVER: smtpServer,
       SMTP_PORT: String(smtpPort),
       SMTP_EMAIL: smtpEmail,
-      SMTP_PASSWORD: smtpPassword,
       IMAP_SERVER: imapServer,
-      MONGODB_URI: mongodbUri,
       MERIDIAN_LOG_LEVEL: logLevel,
       context_token_limit: String(contextTokenLimit),
     };
     Object.entries(entries).forEach(([k, v]) => localStorage.setItem(k, v));
+    clearLegacySecretStorage();
 
     // Parse distraction sites list
     const parsedDistractions = distractions

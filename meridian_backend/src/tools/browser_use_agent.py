@@ -4,26 +4,23 @@ Executes multi-step browser tasks on live, visible desktop browser sessions
 using Set-of-Marks visual overlay badges, accessibility tree indexing, and
 interactive Playwright actions.
 """
-import logging
-
-import os
-import re
 import json
+import logging
+import re
 import time
-from typing import Dict, Any, Optional, List
+from typing import Any
 
 from src.tools.web_browser import (
-    browser_open,
+    browser_capture_b64,
+    browser_click_element,
+    browser_get_interactive_elements,
     browser_get_text,
+    browser_highlight_elements,
+    browser_open,
     browser_press_key,
     browser_scroll,
-    browser_wait,
-    browser_get_interactive_elements,
-    browser_highlight_elements,
-    browser_click_element,
     browser_type_element,
-    browser_capture_b64,
-    _page_alive,
+    browser_wait,
 )
 
 
@@ -87,7 +84,7 @@ class BrowserUseAgent:
     def __init__(self, max_steps: int = 10):
         self.max_steps = max(1, min(max_steps, 25))
 
-    def _plan_with_llm(self, task: str, url: str, title: str, elements: List[Dict[str, Any]], page_text: str) -> Optional[Dict[str, Any]]:
+    def _plan_with_llm(self, task: str, url: str, title: str, elements: list[dict[str, Any]], page_text: str) -> dict[str, Any] | None:
         """Invokes configured LLM (via call_llm or local Ollama) with structured Set-of-Marks prompt to decide next step."""
         elements_summary = []
         for el in elements[:30]:
@@ -122,6 +119,7 @@ Do NOT include markdown formatting or explanations. JSON only:"""
         try:
             import asyncio
             import concurrent.futures
+
             from src.core.llm_provider import call_llm
 
             async def _invoke():
@@ -141,7 +139,8 @@ Do NOT include markdown formatting or explanations. JSON only:"""
             # 2. Resilient fallback to direct local Ollama with 15s timeout
             try:
                 import ollama
-                from database import get_ollama_client_host, get_brain_model
+
+                from database import get_brain_model, get_ollama_client_host
 
                 client = ollama.Client(host=get_ollama_client_host(), timeout=15.0)
                 model = get_brain_model()
@@ -162,7 +161,7 @@ Do NOT include markdown formatting or explanations. JSON only:"""
 
         return None
 
-    def _plan_heuristic(self, task: str, url: str, elements: List[Dict[str, Any]], page_text: str, step: int) -> Dict[str, Any]:
+    def _plan_heuristic(self, task: str, url: str, elements: list[dict[str, Any]], page_text: str, step: int) -> dict[str, Any]:
         """Deterministic heuristic fallback when LLM planner is unavailable."""
         # Step 1: On search engine homepage, find search input and type query
         if step == 1 and ("google.com" in url or "youtube.com" in url or "wikipedia.org" in url or "github.com" in url):
@@ -191,7 +190,7 @@ Do NOT include markdown formatting or explanations. JSON only:"""
             "result": f"Successfully completed browser navigation for task '{task}'. Extracted summary: {snippet}"
         }
 
-    def run(self, task: str, start_url: Optional[str] = None, visible: bool = True) -> Dict[str, Any]:
+    def run(self, task: str, start_url: str | None = None, visible: bool = True) -> dict[str, Any]:
         """Executes autonomous multi-step browser loop."""
         initial_url = start_url or _infer_start_url(task)
         
@@ -204,7 +203,7 @@ Do NOT include markdown formatting or explanations. JSON only:"""
                     break
         browser_wait(1.5)
 
-        history: List[Dict[str, Any]] = []
+        history: list[dict[str, Any]] = []
         final_result = ""
 
         for step in range(1, self.max_steps + 1):
@@ -298,7 +297,7 @@ Do NOT include markdown formatting or explanations. JSON only:"""
         }
 
 
-def browser_use_task(task: str, start_url: Optional[str] = None, max_steps: int = 10, visible: bool = True) -> str:
+def browser_use_task(task: str, start_url: str | None = None, max_steps: int = 10, visible: bool = True) -> str:
     """Autonomous Browser-Use tool: executes high-level web instructions live in browser."""
     lower = task.lower()
     if "gmail" in lower or "mail.google.com" in lower or ("send" in lower and ("email" in lower or "mail" in lower or "@" in task)):

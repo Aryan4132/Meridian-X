@@ -3,14 +3,13 @@ prompt_templates.py — Reusable System Prompt & Tool Definition Library (BK-23)
 Provides template management, role-based system prompts, and standardized tool JSON schemas.
 """
 
-import json
-from typing import Dict, Any, List, Optional
+from typing import Any
 
 
 class PromptTemplateEngine:
     """Manages role system prompt templates and tool schema definitions."""
 
-    DEFAULT_TEMPLATES: Dict[str, str] = {
+    DEFAULT_TEMPLATES: dict[str, str] = {
         "coding_agent": (
             "You are Meridian-X Coding Agent, an expert AI developer.\n"
             "Task Context: {context}\n"
@@ -34,11 +33,11 @@ class PromptTemplateEngine:
         )
     }
 
-    def __init__(self, custom_templates: Optional[Dict[str, str]] = None):
+    def __init__(self, custom_templates: dict[str, str] | None = None):
         self.templates = dict(self.DEFAULT_TEMPLATES)
         if custom_templates:
             self.templates.update(custom_templates)
-        self.tool_schemas: Dict[str, Dict[str, Any]] = {}
+        self.tool_schemas: dict[str, dict[str, Any]] = {}
 
     def register_template(self, name: str, template: str):
         """Registers or overrides a prompt template."""
@@ -56,7 +55,7 @@ class PromptTemplateEngine:
             # Return template with missing placeholder noted
             return f"{template_str} [Missing param: {e}]"
 
-    def register_tool_schema(self, tool_name: str, description: str, parameters: Dict[str, Any]):
+    def register_tool_schema(self, tool_name: str, description: str, parameters: dict[str, Any]):
         """Registers a reusable tool definition schema in OpenAI function format."""
         schema = {
             "type": "function",
@@ -68,7 +67,7 @@ class PromptTemplateEngine:
         }
         self.tool_schemas[tool_name] = schema
 
-    def get_tool_schemas(self, tool_names: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+    def get_tool_schemas(self, tool_names: list[str] | None = None) -> list[dict[str, Any]]:
         """Retrieves list of registered tool schema definitions."""
         if tool_names is None:
             return list(self.tool_schemas.values())

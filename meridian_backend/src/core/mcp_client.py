@@ -1,9 +1,9 @@
-import os
-import json
-import shutil
 import asyncio
+import json
 import logging
-from typing import Dict, Any, List, Optional
+import os
+import shutil
+from typing import Any
 
 logger = logging.getLogger("meridian_mcp")
 
@@ -12,20 +12,20 @@ class McpClient:
   An asynchronous stdio client for Model Context Protocol (MCP) servers.
   Launches the server as a subprocess and interacts using JSON-RPC.
   """
-  def __init__(self, name: str, command: str, args: List[str] = None, env: Dict[str, str] = None):
+  def __init__(self, name: str, command: str, args: list[str] = None, env: dict[str, str] = None):
     self.name = name
     self.command = command
     self.args = args or []
     self.env = env or {}
-    self.process: Optional[asyncio.subprocess.Process] = None
-    self.read_task: Optional[asyncio.Task] = None
-    self.stderr_task: Optional[asyncio.Task] = None
-    self.pending_requests: Dict[int, asyncio.Future] = {}
+    self.process: asyncio.subprocess.Process | None = None
+    self.read_task: asyncio.Task | None = None
+    self.stderr_task: asyncio.Task | None = None
+    self.pending_requests: dict[int, asyncio.Future] = {}
     self.next_id = 1
     # BUG-45 fix: lazy-initialize the lock inside the first async call.
     # asyncio.Lock() created before the event loop is running (e.g. at module import)
     # attaches to no loop in Python 3.12 and raises RuntimeError when awaited.
-    self._lock: Optional[asyncio.Lock] = None
+    self._lock: asyncio.Lock | None = None
 
   async def start(self) -> bool:
     """Launches the MCP server subprocess."""
@@ -102,7 +102,7 @@ class McpClient:
       except Exception as e:
         logger.error(f"Error in MCP client stderr loop for '{self.name}': {e}")
 
-  async def _send_request(self, method: str, params: Dict[str, Any]) -> Dict[str, Any]:
+  async def _send_request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
     """Sends JSON-RPC request and awaits response."""
     if not self.process or not self.process.stdin:
       raise RuntimeError(f"MCP server '{self.name}' is not running.")
@@ -140,7 +140,7 @@ class McpClient:
         self.pending_requests.pop(req_id)
       raise TimeoutError(f"MCP request '{method}' to '{self.name}' timed out.")
 
-  async def list_tools(self) -> List[Dict[str, Any]]:
+  async def list_tools(self) -> list[dict[str, Any]]:
     """Lists tools supported by this MCP server."""
     try:
       result = await self._send_request("tools/list", {})
@@ -149,7 +149,7 @@ class McpClient:
       logger.error(f"Failed to list tools from MCP server '{self.name}': {e}")
       return []
 
-  async def call_tool(self, tool_name: str, arguments: Dict[str, Any]) -> str:
+  async def call_tool(self, tool_name: str, arguments: dict[str, Any]) -> str:
     """Calls a specific tool on this MCP server."""
     try:
       params = {"name": tool_name, "arguments": arguments}
@@ -172,7 +172,7 @@ class McpManager:
   """
   def __init__(self, config_path: str = "mcp_config.json"):
     self.config_path = config_path
-    self.clients: Dict[str, McpClient] = {}
+    self.clients: dict[str, McpClient] = {}
 
   async def initialize(self):
     """Loads config and starts all MCP servers."""
@@ -195,7 +195,7 @@ class McpManager:
       return
 
     try:
-      with open(self.config_path, "r", encoding="utf-8") as f:
+      with open(self.config_path, encoding="utf-8") as f:
         content = f.read().strip()
         if not content:
           config = {"mcpServers": {}}
@@ -221,7 +221,7 @@ class McpManager:
       await client.stop()
     self.clients.clear()
 
-  async def get_all_mcp_tools(self) -> List[Dict[str, Any]]:
+  async def get_all_mcp_tools(self) -> list[dict[str, Any]]:
     """Aggregates all tools from active MCP servers."""
     all_tools = []
     for client in self.clients.values():
@@ -232,7 +232,7 @@ class McpManager:
         all_tools.append(tool)
     return all_tools
 
-  async def execute_mcp_tool(self, server_name: str, tool_name: str, arguments: Dict[str, Any]) -> str:
+  async def execute_mcp_tool(self, server_name: str, tool_name: str, arguments: dict[str, Any]) -> str:
     """Executes a tool on a specific MCP server."""
     client = self.clients.get(server_name)
     if not client:

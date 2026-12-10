@@ -1,9 +1,11 @@
-import time
 import random
-import pymongo
-from typing import List, Dict, Any
+import time
+from typing import Any
 
-from src.db.connection import get_db_cursor, get_sqlite_conn, get_mongo_db
+import pymongo
+
+from src.db.connection import get_db_cursor, get_mongo_db, get_sqlite_conn
+
 
 def add_to_task_log(tool: str, tier: int, outcome: str, error: str = ""):
     """Logs tool execution outcome to SQLite task_log table."""
@@ -17,7 +19,7 @@ def add_to_task_log(tool: str, tier: int, outcome: str, error: str = ""):
     except Exception as e:
         print("[Task Log] Save failed:", e)
 
-def get_recent_failures(limit: int = 5) -> List[Dict[str, Any]]:
+def get_recent_failures(limit: int = 5) -> list[dict[str, Any]]:
     """Retrieves recent failed tool runs for RLEF / self-correction."""
     conn = None
     try:
@@ -48,7 +50,7 @@ def add_background_run(goal: str, status: str, log: str):
     except Exception as e:
         print("[Scheduler Log] Save failed:", e)
 
-def get_background_runs(limit: int = 20) -> List[Dict[str, Any]]:
+def get_background_runs(limit: int = 20) -> list[dict[str, Any]]:
     """Retrieves list of recent background runs."""
     conn = None
     try:
@@ -82,7 +84,7 @@ def add_thought_log(thought_text: str, session_id: str = "default", step_index: 
         print("[Database] Failed to add thought log:", e)
         return False
 
-def get_thought_logs(session_id: str = "default", limit: int = 50) -> List[Dict[str, Any]]:
+def get_thought_logs(session_id: str = "default", limit: int = 50) -> list[dict[str, Any]]:
     """BK-08: Fetch persisted thought introspection logs for replay and debugging."""
     conn = None
     try:
@@ -112,7 +114,7 @@ def record_token_spend(provider: str, model: str, prompt_tokens: int, completion
     except Exception as e:
         print(f"[Database] Failed recording token spend: {e}")
 
-def get_spend_stats() -> Dict[str, Any]:
+def get_spend_stats() -> dict[str, Any]:
     """Returns token spend summary, breakdown by provider, monthly cost, and budget cap status."""
     from src.db.profile import get_budget_cap, get_budget_enabled
     conn = None
@@ -180,7 +182,7 @@ def add_clipboard_history(text: str):
     except Exception as e:
         print("[SQLite Clipboard] Save failed:", e)
 
-def get_clipboard_history(limit: int = 50) -> List[Dict[str, Any]]:
+def get_clipboard_history(limit: int = 50) -> list[dict[str, Any]]:
     """Retrieves clipboard history records."""
     db_conn = get_mongo_db()
     if db_conn is not None:

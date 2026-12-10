@@ -1,6 +1,7 @@
 import pytest
 import os
 import asyncio
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from api import app
@@ -39,7 +40,8 @@ def test_deep_project_context(temp_workspace):
 
 def test_workspace_orchestrator(temp_workspace):
     orchestrator = WorkspaceOrchestrator(temp_workspace)
-    res = orchestrator.launch_preset("coding")
+    with patch("src.core.workspace_orchestrator.webbrowser.open", return_value=True):
+        res = orchestrator.launch_preset("coding")
     assert res["preset"] == "coding"
     assert len(res["actions"]) > 0
 
@@ -145,7 +147,8 @@ def test_api_detective_diagnose():
     res = client.post("/api/detective/diagnose", json={"updated_package": "httpx"})
     assert res.status_code == 200
 
-def test_api_boilerplate_generate():
+def test_api_boilerplate_generate(tmp_path, monkeypatch):
+    monkeypatch.setattr("src.api.automation.boilerplate_genie.workspace_root", str(tmp_path))
     res = client.post("/api/boilerplate/generate", json={"component_name": "ProfileHeader"})
     assert res.status_code == 200
 

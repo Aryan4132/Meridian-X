@@ -5,10 +5,10 @@ Continuously aggregates battery vitals, storage headroom, and ping latency
 across all connected Meridian-X desktop and mobile nodes.
 """
 
-import time
 import logging
-from typing import Dict, Any, List, Optional
+import time
 from dataclasses import dataclass, field
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ class DeviceSentinelEngine:
     """Monitors telemetry and health across peer nodes in the personal device mesh."""
 
     def __init__(self):
-        self._nodes: Dict[str, DeviceTelemetry] = {}
+        self._nodes: dict[str, DeviceTelemetry] = {}
         # Pre-seed local device node
         self.update_telemetry(
             device_id="local_desktop",
@@ -64,7 +64,7 @@ class DeviceSentinelEngine:
         logger.debug(f"[DeviceSentinel] Updated vitals for {name}: {battery}% battery")
         return telemetry
 
-    def list_connected_devices(self) -> List[Dict[str, Any]]:
+    def list_connected_devices(self) -> list[dict[str, Any]]:
         """Returns all registered devices and flags low-battery or storage warnings."""
         now = time.time()
         devices = []
@@ -89,7 +89,7 @@ class DeviceSentinelEngine:
             })
         return devices
 
-    def ping_device(self, device_id: str) -> Dict[str, Any]:
+    def ping_device(self, device_id: str) -> dict[str, Any]:
         """Simulates latency ping measurement against a peer node."""
         node = self._nodes.get(device_id)
         if not node:
@@ -98,10 +98,10 @@ class DeviceSentinelEngine:
 
 device_sentinel_engine = DeviceSentinelEngine()
 
-def list_mesh_devices() -> List[Dict[str, Any]]:
+def list_mesh_devices() -> list[dict[str, Any]]:
     return device_sentinel_engine.list_connected_devices()
 
-def record_device_vitals(device_id: str, battery: float, charging: bool) -> Dict[str, Any]:
+def record_device_vitals(device_id: str, battery: float, charging: bool) -> dict[str, Any]:
     node = device_sentinel_engine.update_telemetry(
         device_id=device_id,
         name=f"Device-{device_id}",

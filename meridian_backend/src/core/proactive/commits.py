@@ -2,14 +2,13 @@
 commits.py — Git commit whisperer, workspace change tracker, presence arrival, clipboard intelligence, and follow-ups.
 """
 import logging
-
 import os
 import re
-import time
-import threading
 import subprocess
+import threading
+import time
 from datetime import datetime
-from typing import Optional, List, Dict, Any
+from typing import Any
 
 _last_activity_time: float = time.time()
 _last_idle_nudge: float = 0.0
@@ -49,7 +48,7 @@ _TRACEBACK_RE = re.compile(
     re.IGNORECASE
 )
 
-_clipboard_history_buffer: List[Dict[str, Any]] = []
+_clipboard_history_buffer: list[dict[str, Any]] = []
 
 _pending_followups: list = []
 _followup_lock = threading.Lock()
@@ -74,7 +73,7 @@ FOLLOWUP_TEMPLATES = {
 _last_git_check: float = 0.0
 
 
-def check_presence_arrival(user_name: Optional[str] = "User") -> bool:
+def check_presence_arrival(user_name: str | None = "User") -> bool:
     """Checks if user has returned after being away (>= 300s) and triggers executive briefing."""
     import src.core.proactive as proactive
     now = time.time()
@@ -101,7 +100,7 @@ def check_presence_arrival(user_name: Optional[str] = "User") -> bool:
     return False
 
 
-def check_proactive_commits(workspace_root: Optional[str] = None) -> bool:
+def check_proactive_commits(workspace_root: str | None = None) -> bool:
     """Proactively inspects staged changes and suggests semantic commit messages."""
     import src.core.proactive as proactive
     now = time.time()
@@ -131,7 +130,7 @@ def check_proactive_commits(workspace_root: Optional[str] = None) -> bool:
     return False
 
 
-def trigger_what_broke_auto_fix(error_text: str = "", workspace_root: Optional[str] = None) -> bool:
+def trigger_what_broke_auto_fix(error_text: str = "", workspace_root: str | None = None) -> bool:
     """Proactively analyzes recent breakage/error and dispatches actionable patch suggestions."""
     import src.core.proactive as proactive
     try:
@@ -289,7 +288,7 @@ def on_clipboard_proactive(text: str):
                     file_path = match.group(1)
                     line_num = int(match.group(2))
                     if os.path.exists(file_path):
-                        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+                        with open(file_path, encoding="utf-8", errors="ignore") as f:
                             original_code = f.read()
                         
                         import ollama

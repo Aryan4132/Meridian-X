@@ -3,21 +3,20 @@ meridian_backend/src/tools/phone_agent.py — CALL-01, CALL-02, CALL-03 Producti
 VoIP Phone Agent, AI Call Screener & Receptionist, Post-Call Intelligence
 """
 
+import logging
 import os
 import time
-import json
-import asyncio
-import logging
-from typing import Dict, Any, List, Optional
-from database import get_sqlite_conn, save_user_preference, get_user_preference
+from typing import Any
+
+from database import get_sqlite_conn
 
 logger = logging.getLogger("meridian_phone_agent")
 
-_ACTIVE_CALLS: Dict[str, Dict[str, Any]] = {}
-_RECENT_CALL_LOGS: List[Dict[str, Any]] = []
+_ACTIVE_CALLS: dict[str, dict[str, Any]] = {}
+_RECENT_CALL_LOGS: list[dict[str, Any]] = []
 
 
-def make_outbound_call(to_number: str, objective: str = "Assistant Check-in") -> Dict[str, Any]:
+def make_outbound_call(to_number: str, objective: str = "Assistant Check-in") -> dict[str, Any]:
     """
     CALL-01: Initiates VoIP outbound phone call using Twilio or simulated trunk.
     Routes live audio stream through Meridian full-duplex voice engine.
@@ -91,7 +90,7 @@ def make_outbound_call(to_number: str, objective: str = "Assistant Check-in") ->
     return record
 
 
-def screen_incoming_call(caller_id: str, transcript_snippet: str = "") -> Dict[str, Any]:
+def screen_incoming_call(caller_id: str, transcript_snippet: str = "") -> dict[str, Any]:
     """
     CALL-02: AI Call Screener & Receptionist.
     Answers unknown numbers, classifies intent (spam vs human vs priority_vip),
@@ -138,7 +137,7 @@ def screen_incoming_call(caller_id: str, transcript_snippet: str = "") -> Dict[s
     return record
 
 
-def process_post_call_intelligence(call_id: str, full_transcript: Optional[List[str]] = None) -> Dict[str, Any]:
+def process_post_call_intelligence(call_id: str, full_transcript: list[str] | None = None) -> dict[str, Any]:
     """
     CALL-03: Post-Call Intelligence Engine.
     Generates speaker-labeled summary, extracts action items, and auto-syncs tasks/calendar.
@@ -196,6 +195,6 @@ def process_post_call_intelligence(call_id: str, full_transcript: Optional[List[
     return res
 
 
-def get_call_logs(limit: int = 10) -> List[Dict[str, Any]]:
+def get_call_logs(limit: int = 10) -> list[dict[str, Any]]:
     """Return recent phone call records."""
     return _RECENT_CALL_LOGS[-limit:]

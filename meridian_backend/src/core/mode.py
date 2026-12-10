@@ -3,8 +3,7 @@ import os
 import platform
 import time
 from datetime import datetime
-from typing import Dict, Any, List
-import ollama
+from typing import Any
 
 # Directives for each mode
 MODE_DIRECTIVES = {
@@ -198,6 +197,7 @@ def classify_mode(prompt: str) -> str:
 
 import re
 
+
 def lexical_context_compressor(text: str, query: str, ratio: float = 0.4) -> str:
     """Compresses text by ranking sentences based on lexical overlap with query words."""
     if not text or not query:
@@ -288,7 +288,7 @@ def detect_user_language(prompt: str) -> str:
         
     return "ENGLISH"
 
-def load_workspace_config() -> Dict[str, Any]:
+def load_workspace_config() -> dict[str, Any]:
     """Loads .meridian.json configuration file from the project root."""
     # BUG-40 fix: os.getcwd() resolves to wherever uvicorn was launched from (e.g.
     # meridian_backend/), not the project root. Use find_workspace_root() instead.
@@ -300,7 +300,7 @@ def load_workspace_config() -> Dict[str, Any]:
     if os.path.exists(config_path):
         try:
             import json
-            with open(config_path, "r", encoding="utf-8") as f:
+            with open(config_path, encoding="utf-8") as f:
                 return json.load(f)
         except Exception as e:
             print(f"[Workspace Config] Error reading {config_path}: {e}")
@@ -473,10 +473,10 @@ def set_local_only_mode(enabled: bool) -> bool:
         print(f"[AirGap] Failed saving local_only_mode preference: {e}")
     return _LOCAL_ONLY_MODE
 
-def get_airgap_proof_badge() -> Dict[str, Any]:
+def get_airgap_proof_badge() -> dict[str, Any]:
     """Generates an HMAC-signed audit proof badge verifying the active local air-gap state."""
-    import hmac
     import hashlib
+    import hmac
     ts = time.time()
     active = get_local_only_mode()
     raw = f"AIRGAP:{active}:{ts}:MERIDIAN-X-SECRET"

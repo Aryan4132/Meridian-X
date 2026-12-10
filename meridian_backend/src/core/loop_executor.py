@@ -1,19 +1,19 @@
 """
 loop_executor.py — Tool execution auditing, syntax critique & healing, and history pruning.
 """
-import logging
-
-import re
 import ast
-import json
-import time
 import inspect
-from typing import Dict, Any, List, Tuple, Optional
+import json
+import logging
+import re
+import time
+from typing import Any
+
 import ollama
 
-from src.tools.registry import call_tool, TOOL_REGISTRY
 from database import add_to_task_log, get_auditor_model, ingest_into_knowledge_base
 from src.core.bus import event_bus
+from src.tools.registry import TOOL_REGISTRY, call_tool
 
 
 def clean_final_text(text: str) -> str:
@@ -50,7 +50,7 @@ PRIMARY_TOOL_ARGS = {
     "focus_window": "title",
 }
 
-def sanitize_tool_args_str(args_str: str, tool_name: Optional[str] = None) -> str:
+def sanitize_tool_args_str(args_str: str, tool_name: str | None = None) -> str:
     """Auto-heals Python dictionary syntax, single quotes, bare strings, and malformed inputs into valid JSON."""
     cleaned = (args_str or "").strip()
     if not cleaned or cleaned in ("{}", "null", "None"):
@@ -123,7 +123,7 @@ def sanitize_tool_args_str(args_str: str, tool_name: Optional[str] = None) -> st
     return args_str
 
 
-def auto_heal_tool_args(sig: inspect.Signature, args: Dict[str, Any]) -> Tuple[Dict[str, Any], bool]:
+def auto_heal_tool_args(sig: inspect.Signature, args: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     """Auto-coerces string numbers/booleans and normalizes file paths matching function signature."""
     healed = False
     new_args = dict(args)
@@ -181,7 +181,7 @@ def auto_heal_tool_args(sig: inspect.Signature, args: Dict[str, Any]) -> Tuple[D
     return new_args, healed
 
 
-def critique_and_correct_tool_call(tool_name: str, args_str: str, client: Optional[Any] = None, model_source: str = "local") -> Tuple[bool, str, str]:
+def critique_and_correct_tool_call(tool_name: str, args_str: str, client: Any | None = None, model_source: str = "local") -> tuple[bool, str, str]:
     """Inspects tool signature and code blocks locally/cloud to auto-correct errors."""
     try:
         if tool_name not in TOOL_REGISTRY:
@@ -390,7 +390,7 @@ def critique_and_correct_tool_call(tool_name: str, args_str: str, client: Option
         return False, args_str, f"Critique verification failed: {e}"
 
 
-async def prune_and_compress_history(history: List[Dict[str, str]], client: ollama.Client, model_source: str = "local") -> List[Dict[str, str]]:
+async def prune_and_compress_history(history: list[dict[str, str]], client: ollama.Client, model_source: str = "local") -> list[dict[str, str]]:
     """Prunes history if too long, summarizes older turns, and saves raw history to Turbovec RAG."""
     if len(history) <= 9:
         return history
@@ -430,7 +430,7 @@ async def prune_and_compress_history(history: List[Dict[str, str]], client: olla
     return new_history
 
 
-def check_llm_tool_output_anomaly(tool_name: str, args: dict) -> Tuple[bool, str]:
+def check_llm_tool_output_anomaly(tool_name: str, args: dict) -> tuple[bool, str]:
     """Detects system directory targeting and dangerous execution anomalies before execution (SEC-26)."""
     args_str = json.dumps(args).lower().replace("\\\\", "/").replace("\\", "/")
     dangerous_targets = ["c:/windows", "/etc/shadow", "/etc/passwd", "/boot", "rm -rf /", "del /f /s /q c:"]
@@ -442,7 +442,7 @@ def check_llm_tool_output_anomaly(tool_name: str, args: dict) -> Tuple[bool, str
     return False, ""
 
 
-def parse_audit_decision(audit_text: str) -> Tuple[str, str]:
+def parse_audit_decision(audit_text: str) -> tuple[str, str]:
     """Parse the Security Auditor's reply. Fails closed: only a first DECISION
     line reading exactly APPROVED counts as approval; a missing, garbled or
     hedged decision is treated as a rejection."""
@@ -471,7 +471,7 @@ async def execute_single_tool_async(
     client: ollama.Client, 
     active_model: str,
     model_source: str = "local"
-) -> Tuple[str, str, str]:
+) -> tuple[str, str, str]:
     """Helper to run security auditor checks and execute tool asynchronously."""
     is_anomaly, anomaly_err = check_llm_tool_output_anomaly(tool_name, args)
     if is_anomaly:

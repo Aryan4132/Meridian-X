@@ -1,11 +1,13 @@
-import os
-import json
-import httpx
-import logging
 import asyncio
-from typing import AsyncGenerator, List, Dict, Any, Optional, Tuple
-import re
+import json
+import logging
 import math
+import os
+import re
+from collections.abc import AsyncGenerator
+from typing import Any, Dict, List, Optional, Tuple
+
+import httpx
 
 from src.core.llm_auth import (  # noqa: F401 (re-export)
     SECRET_REGEX_PATTERNS,
@@ -16,9 +18,9 @@ from src.core.llm_auth import (  # noqa: F401 (re-export)
 
 logger = logging.getLogger("meridian_llm_provider")
 
-CLOUD_PROVIDERS: Tuple[str, ...] = ("groq", "openrouter", "deepseek", "openai", "anthropic", "gemini")
+CLOUD_PROVIDERS: tuple[str, ...] = ("groq", "openrouter", "deepseek", "openai", "anthropic", "gemini")
 
-def normalize_provider_and_model(provider: str, model: str) -> Tuple[str, str]:
+def normalize_provider_and_model(provider: str, model: str) -> tuple[str, str]:
     """
     Normalizes provider and model name strictly respecting user selection.
     Extracts provider prefix if provided in model name (e.g. 'openai/gpt-4o' -> ('openai', 'gpt-4o')).
@@ -43,7 +45,7 @@ def normalize_provider_and_model(provider: str, model: str) -> Tuple[str, str]:
 
 
 async def generate_completion_stream(
-  messages: List[Dict[str, str]],
+  messages: list[dict[str, str]],
   provider: str,
   model: str,
   temperature: float = 0.7
@@ -75,16 +77,16 @@ async def generate_completion_stream(
         yield f"Error: Local-Only Air-Gap Mode is active. Cloud Ollama model '{model}' is hard-blocked."
         return
 
+      from src.core.config import is_local_loopback_host
       ollama_host = get_ollama_host().lower()
-      local_loopbacks = ["localhost", "127.0.0.1", "0.0.0.0", "::1"]
-      if not any(lh in ollama_host for lh in local_loopbacks):
+      if not is_local_loopback_host(ollama_host):
         logger.warning(f"Local-Only Air-Gap Mode active. Blocking remote Ollama host '{ollama_host}'.")
         yield f"Error: Local-Only Air-Gap Mode is active. Remote Ollama host endpoint '{ollama_host}' is hard-blocked."
         return
   except Exception:
     logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
-  async def stream_with_retries(url: str, method: str = "POST", headers: Optional[dict] = None, json_payload: Optional[dict] = None) -> AsyncGenerator[bytes, None]:
+  async def stream_with_retries(url: str, method: str = "POST", headers: dict | None = None, json_payload: dict | None = None) -> AsyncGenerator[bytes, None]:
 
     delay = 1.0
     for attempt in range(retries):
@@ -104,7 +106,7 @@ async def generate_completion_stream(
                   continue
               err_content = await response.aread()
               # We yield the error message so the outer loop knows it failed
-              yield f"Error: status code {response.status_code} - {err_content.decode('utf-8', errors='ignore')}".encode('utf-8')
+              yield f"Error: status code {response.status_code} - {err_content.decode('utf-8', errors='ignore')}".encode()
               return
             
             async for line in response.aiter_lines():
@@ -118,7 +120,7 @@ async def generate_completion_stream(
           await asyncio.sleep(delay)
           delay *= 2
         else:
-          yield f"Error: connection failed - {e}".encode('utf-8')
+          yield f"Error: connection failed - {e}".encode()
           return
 
   async def run_ollama_fallback() -> AsyncGenerator[str, None]:

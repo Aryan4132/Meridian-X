@@ -1,9 +1,10 @@
+import json
 import logging
 import os
-import json
 import time
-from typing import List, Dict, Any
-from src.tools.knowledge import kg_add_entity, kg_add_relation, kg_add_fact
+
+from src.tools.knowledge import kg_add_entity, kg_add_fact, kg_add_relation
+
 
 def scan_workspaces(parent_dir: str = None) -> str:
     """Scans parent folder for sub-projects and maps their tech stacks into the MongoDB knowledge graph."""
@@ -52,7 +53,7 @@ def scan_workspaces(parent_dir: str = None) -> str:
         if os.path.exists(req_path):
             languages.append("Python")
             try:
-                with open(req_path, "r", encoding="utf-8", errors="ignore") as f:
+                with open(req_path, encoding="utf-8", errors="ignore") as f:
                     req_content = f.read().lower()
                 if "fastapi" in req_content:
                     frameworks.append("FastAPI")
@@ -76,7 +77,7 @@ def scan_workspaces(parent_dir: str = None) -> str:
         if os.path.exists(pkg_path):
             languages.append("JavaScript")
             try:
-                with open(pkg_path, "r", encoding="utf-8", errors="ignore") as f:
+                with open(pkg_path, encoding="utf-8", errors="ignore") as f:
                     pkg_data = json.load(f)
                 deps = pkg_data.get("dependencies", {})
                 dev_deps = pkg_data.get("devDependencies", {})
@@ -106,7 +107,7 @@ def scan_workspaces(parent_dir: str = None) -> str:
         if os.path.exists(cargo_path):
             languages.append("Rust")
             try:
-                with open(cargo_path, "r", encoding="utf-8", errors="ignore") as f:
+                with open(cargo_path, encoding="utf-8", errors="ignore") as f:
                     cargo_content = f.read().lower()
                 if "tauri" in cargo_content:
                     frameworks.append("Tauri")

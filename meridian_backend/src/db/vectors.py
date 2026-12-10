@@ -1,7 +1,8 @@
 import os
-import time
 import threading
-from typing import Optional, Any
+import time
+from typing import Any
+
 from src.db.connection import get_db_dir
 
 try:
@@ -23,9 +24,9 @@ CACHE_INDEX_PATH = get_cache_index_path()
 CONV_INDEX_PATH = get_conv_index_path()
 
 
-kb_index: Optional[Any] = None
-cache_index: Optional[Any] = None
-conv_index: Optional[Any] = None
+kb_index: Any | None = None
+cache_index: Any | None = None
+conv_index: Any | None = None
 
 # Reentrant lock for vector index operations
 _turbovec_lock = threading.RLock()

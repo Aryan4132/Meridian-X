@@ -246,24 +246,10 @@ def test_tool_registry_day19_day20_presence():
         "handoff_sync_clipboard",
         "handoff_create_session",
         "list_mesh_devices",
-        "log_vehicle_service",
-        "get_vehicle_service_prediction",
-        "family_post_announcement",
-        "family_add_task",
-        "family_get_board",
-        "organize_index_photo",
-        "organize_find_duplicate_photos",
         "compose_save_routine",
         "compose_run_routine",
         "compose_list_routines",
-        "plan_executive_day",
-        "secure_shred_file",
-        "add_pool_expense",
-        "get_pool_settlement",
-        "set_kids_screen_budget",
-        "check_kids_url",
-        "habit_log",
-        "habit_get_summary"
+        "secure_shred_file"
     ]
     for tool_name in expected_tools:
         assert tool_name in TOOL_REGISTRY, f"Tool '{tool_name}' missing from TOOL_REGISTRY"
@@ -272,38 +258,6 @@ def test_tool_registry_day19_day20_presence():
 # ==========================================
 # Day 23 & 24: Lifestyle, Family & Security Tests
 # ==========================================
-
-def test_car_logbook_prediction():
-    from src.tools.car_logbook import car_logbook_sentinel
-    entry = car_logbook_sentinel.log_maintenance("primary_auto", "oil_change", 45000, cost=120.0)
-    assert entry["service_type"] == "oil_change"
-
-    prediction = car_logbook_sentinel.predict_next_service("primary_auto")
-    assert prediction["vehicle_id"] == "primary_auto"
-    assert prediction["km_until_service"] >= 0
-
-
-def test_family_board_and_tasks():
-    from src.tools.family_board import family_board_sentinel
-    msg = family_board_sentinel.post_announcement("Aryan", "Dinner at 7:30pm")
-    assert msg["author"] == "Aryan"
-
-    task = family_board_sentinel.add_shared_task("Pick up groceries", "Aryan", "Today")
-    assert task["completed"] is False
-
-    done = family_board_sentinel.complete_shared_task(task["task_id"])
-    assert done["completed"] is True
-
-
-def test_photo_organizer(tmp_path):
-    from src.tools.photo_organizer import photo_organizer_sentinel
-    dummy_img = tmp_path / "vacation_photo.jpg"
-    dummy_img.write_bytes(b"JPEG_MOCK_BYTES_DATA_123456")
-
-    indexed = photo_organizer_sentinel.index_photo(str(dummy_img))
-    assert indexed["filename"] == "vacation_photo.jpg"
-    assert indexed["photo_id"].startswith("img-")
-
 
 def test_routine_composer():
     from src.tools.routine_composer import routine_composer_sentinel
@@ -319,17 +273,6 @@ def test_routine_composer():
     assert res["executed_steps_count"] == 1
 
 
-def test_day_planner():
-    from src.tools.day_planner import day_planner_sentinel
-    plan = day_planner_sentinel.generate_day_plan(
-        user_name="Aryan",
-        weather_forecast={"condition": "Clear", "temp_c": 24},
-        calendar_events=[{"time": "11:00", "title": "Client Sync", "location": "Headquarters"}]
-    )
-    assert plan["user"] == "Aryan"
-    assert len(plan["timeline_items"]) >= 3
-
-
 def test_secure_shredder(tmp_path):
     from src.tools.secure_shredder import secure_shredder_sentinel
     secret_file = tmp_path / "classified_plan.txt"
@@ -338,34 +281,3 @@ def test_secure_shredder(tmp_path):
     cert = secure_shredder_sentinel.shred_file(str(secret_file), passes=3)
     assert cert["status"] == "permanently_destroyed"
     assert not secret_file.exists()
-
-
-def test_expense_pool_settlement():
-    from src.tools.expense_pool import expense_pool_sentinel
-    pool_id = "test_sprint_dinner"
-    expense_pool_sentinel.create_pool(pool_id, "Sprint Dinner", ["Alice", "Bob", "Charlie"])
-
-    expense_pool_sentinel.add_expense(pool_id, payer="Alice", amount=90.0, description="Sushi dinner", beneficiaries=["Alice", "Bob", "Charlie"])
-    settle = expense_pool_sentinel.calculate_settlement(pool_id)
-    assert settle["total_expenses"] == 90.0
-    assert len(settle["settlement_transactions"]) >= 1
-
-
-def test_parental_controls():
-    from src.tools.parental_controls import parental_controls_sentinel
-    parental_controls_sentinel.set_screen_quota("kids_profile", minutes=60)
-    usage = parental_controls_sentinel.log_screen_usage("kids_profile", elapsed_minutes=70)
-    assert usage["locked"] is True
-
-    url_check = parental_controls_sentinel.check_url_allowed("kids_profile", "https://tiktok.com/viral")
-    assert url_check["allowed"] is False
-
-
-def test_habit_tracker():
-    from src.tools.habit_tracker import habit_tracker_sentinel
-    res = habit_tracker_sentinel.log_habit_completion("daily_reading")
-    assert res["status"] == "logged"
-    assert res["current_streak"] >= 1
-
-    summary = habit_tracker_sentinel.get_habit_summary()
-    assert summary["active_habits_count"] >= 1

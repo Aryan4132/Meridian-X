@@ -1,7 +1,8 @@
+import logging
 import os
 import subprocess
-import logging
-from typing import Dict, List, Any
+from typing import Any
+
 
 class WhatBrokeDetective:
     """
@@ -12,7 +13,7 @@ class WhatBrokeDetective:
     def __init__(self, workspace_root: str):
         self.workspace_root = workspace_root
 
-    def diagnose_failures(self, updated_package: str = "", error_text: str = "") -> Dict[str, Any]:
+    def diagnose_failures(self, updated_package: str = "", error_text: str = "") -> dict[str, Any]:
         """Diagnoses test breakage after dependency update or code change."""
         affected_files = []
         git_diff_summary = ""
@@ -42,7 +43,7 @@ class WhatBrokeDetective:
                 if file.endswith(('.ts', '.tsx', '.py')):
                     full_path = os.path.join(root, file)
                     try:
-                        with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
+                        with open(full_path, encoding="utf-8", errors="ignore") as f:
                             content = f.read()
                         if updated_package and updated_package in content:
                             rel = os.path.relpath(full_path, self.workspace_root)

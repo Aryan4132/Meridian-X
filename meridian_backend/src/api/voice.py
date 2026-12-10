@@ -1,14 +1,14 @@
-import os
+import base64
 import io
+import logging
+import os
 import random
 import tempfile
-import base64
-import logging
-from typing import Optional
+
+import numpy as np
+import soundfile as sf
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel
-import soundfile as sf
-import numpy as np
 
 from src.api.deps import TTSRequest
 
@@ -17,14 +17,14 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["voice"])
 
 class BiometricRegisterRequest(BaseModel):
-    user_id: Optional[str] = "default_user"
+    user_id: str | None = "default_user"
     audio_base64: str
 
 class BiometricVerifyRequest(BaseModel):
-    user_id: Optional[str] = "default_user"
+    user_id: str | None = "default_user"
     audio_base64: str
 
-import src.api.voice as _self_voice
+
 
 def get_tts_engine():
     import sys
@@ -168,7 +168,7 @@ def voice_interrupt():
 @router.get("/api/voice/continuous-window/status")
 async def get_continuous_window_status_api():
     """AST-08: Returns status and remaining seconds for continuous conversation window."""
-    from src.voice.wakeword import is_continuous_window_active, get_continuous_window_remaining
+    from src.voice.wakeword import get_continuous_window_remaining, is_continuous_window_active
     return {
         "status": "success",
         "active": is_continuous_window_active(),
@@ -178,7 +178,7 @@ async def get_continuous_window_status_api():
 @router.post("/api/voice/continuous-window/start")
 async def start_continuous_window_api(duration: float = 10.0):
     """AST-08: Activates continuous follow-up listening window for duration seconds."""
-    from src.voice.wakeword import trigger_continuous_window, get_continuous_window_remaining
+    from src.voice.wakeword import get_continuous_window_remaining, trigger_continuous_window
     trigger_continuous_window(duration)
     return {
         "status": "success",
@@ -269,7 +269,7 @@ async def get_biometric_status_api():
     return {"status": "success", "biometrics": global_biometrics_engine.get_status()}
 
 @router.delete("/api/voice/biometrics/reset")
-async def reset_biometric_voiceprints_api(user_id: Optional[str] = None):
+async def reset_biometric_voiceprints_api(user_id: str | None = None):
     """JARVIS-03: Clears enrolled speaker voiceprints."""
     from src.voice.voice_biometrics import global_biometrics_engine
     res = global_biometrics_engine.reset_biometrics(user_id)

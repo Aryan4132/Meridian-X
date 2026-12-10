@@ -1,10 +1,8 @@
 import logging
 import os
-import json
-import time
 import re
-import httpx
-from urllib.parse import urlparse
+import time
+
 try:
     from selectolax.parser import HTMLParser
 except ImportError:
@@ -13,9 +11,10 @@ try:
     import ollama
 except ImportError:
     ollama = None
-from typing import List, Dict, Any, Optional
+from typing import Any
+
 try:
-    from database import get_ollama_client_host, get_vision_model, get_brain_model
+    from database import get_brain_model, get_ollama_client_host, get_vision_model
 except Exception:
     def get_ollama_client_host() -> str:  # type: ignore[misc]
         return "http://localhost:11434"
@@ -48,16 +47,16 @@ _viewport_w = 1280
 _viewport_h = 800
 # None = no session yet; otherwise tracks the flags of the live session so
 # switching headless/visible/profile/engine transparently relaunches.
-_session_headless: Optional[bool] = None
-_session_profile: Optional[str] = None  # profile dir of live session, or None
-_session_browser: Optional[str] = None  # engine id: chromium/chrome/edge/firefox/attached
+_session_headless: bool | None = None
+_session_profile: str | None = None  # profile dir of live session, or None
+_session_browser: str | None = None  # engine id: chromium/chrome/edge/firefox/attached
 _session_attached: bool = False  # True when driving the user's own browser via CDP
 _page_ctx: Any = None  # BrowserContext used to mint pages for attached sessions
 
 # Engine ids accepted by browser_open(browser=...).
 BROWSER_ENGINES = ("chromium", "chrome", "edge", "firefox", "attached")
-_session_cdp_url: Optional[str] = None  # CDP endpoint of an attached session
-_latest_frame_b64: Optional[str] = None  # Most recent base64 JPEG viewport frame
+_session_cdp_url: str | None = None  # CDP endpoint of an attached session
+_latest_frame_b64: str | None = None  # Most recent base64 JPEG viewport frame
 
 
 def _meridian_profile_dir() -> str:
@@ -130,7 +129,7 @@ def _launch_engine(pw, browser: str, headless: bool):
     slow_mo = 0 if headless else 300
     if browser == "firefox":
         return pw.firefox.launch(headless=headless, slow_mo=slow_mo)
-    kwargs: Dict[str, Any] = {"headless": headless, "slow_mo": slow_mo}
+    kwargs: dict[str, Any] = {"headless": headless, "slow_mo": slow_mo}
     if browser in ("chrome", "edge"):
         kwargs["channel"] = "chrome" if browser == "chrome" else "msedge"
         return pw.chromium.launch(**kwargs)
@@ -163,8 +162,8 @@ def _launch_engine(pw, browser: str, headless: bool):
 
 
 def browser_open(url: str, visible: bool = True, profile: bool = False,
-                 profile_dir: Optional[str] = None, browser: str = "chromium",
-                 cdp_url: Optional[str] = None) -> str:
+                 profile_dir: str | None = None, browser: str = "chromium",
+                 cdp_url: str | None = None) -> str:
     """Launch (or attach to) a browser and navigate to a URL.
 
     visible=True (default): opens a real, watchable window on the desktop
@@ -190,6 +189,7 @@ def browser_open(url: str, visible: bool = True, profile: bool = False,
     global _session_cdp_url
     try:
         from playwright.sync_api import sync_playwright
+
         from src.tools.chrome_manager import detect_cdp_browser, launch_browser_in_debug_mode
 
         # 1. Auto-discover any already-running browser with remote debugging enabled
@@ -411,7 +411,7 @@ def browser_screenshot(output_path: str = "browser.png") -> str:
     except Exception as e:
         return f"Failed to capture browser screenshot: {e}"
 
-def browser_capture_b64() -> Optional[str]:
+def browser_capture_b64() -> str | None:
     """Captures the active browser viewport as a base64-encoded JPEG image string."""
     global _page, _latest_frame_b64
     if not _page_alive():
@@ -425,12 +425,12 @@ def browser_capture_b64() -> Optional[str]:
     except Exception:
         return _latest_frame_b64
 
-def get_latest_browser_frame() -> Optional[str]:
+def get_latest_browser_frame() -> str | None:
     """Returns the most recently captured browser viewport frame."""
     return _latest_frame_b64
 
 
-def _locate_element_by_vision(description: str) -> Optional[tuple]:
+def _locate_element_by_vision(description: str) -> tuple | None:
     """Uses moondream:1.8b to visually locate coordinates on current screenshot."""
     if not _page_alive() or not ollama:
         return None
@@ -599,72 +599,15 @@ def browser_wait(seconds: float = 2.0) -> str:
         return f"Failed waiting on browser: {e}"
 
 
-def browser_get_interactive_elements() -> List[Dict[str, Any]]:
+def browser_get_interactive_elements() -> list[dict[str, Any]]:
     """Extracts all clickable, input, link, and action elements visible in current viewport."""
     global _page
     if not _page_alive():
         if not _ensure_active_page():
             return []
-    script = """
-    () => {
-        const items = [];
-        let idx = 1;
-
-        function collectInteractive(root) {
-            const selector = 'button, a[href], input, textarea, select, [role="button"], [role="link"], [role="textbox"], [onclick]';
-            const elements = root.querySelectorAll(selector);
-            elements.forEach(el => {
-                const rect = el.getBoundingClientRect();
-                if (rect.width > 2 && rect.height > 2 &&
-                    rect.bottom >= 0 && rect.top <= window.innerHeight &&
-                    rect.right >= 0 && rect.left <= window.innerWidth) {
-                    const style = window.getComputedStyle(el);
-                    if (style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0') {
-                        let text = (el.innerText || el.value || el.placeholder || el.getAttribute('aria-label') || el.title || '').trim().replace(/\\s+/g, ' ');
-                        text = text.substring(0, 100);
-                        
-                        let sel = '';
-                        if (el.id) {
-                            sel = '#' + CSS.escape(el.id);
-                        } else if (el.name) {
-                            sel = `${el.tagName.toLowerCase()}[name="${CSS.escape(el.name)}"]`;
-                        } else if (el.placeholder) {
-                            sel = `${el.tagName.toLowerCase()}[placeholder*="${CSS.escape(el.placeholder)}"]`;
-                        } else if (el.getAttribute('aria-label')) {
-                            sel = `[aria-label="${CSS.escape(el.getAttribute('aria-label'))}"]`;
-                        } else {
-                            sel = el.tagName.toLowerCase();
-                        }
-                        
-                        items.push({
-                            index: idx,
-                            tag: el.tagName.toLowerCase(),
-                            text: text,
-                            selector: sel,
-                            x: Math.round(rect.left + rect.width / 2),
-                            y: Math.round(rect.top + rect.height / 2),
-                            type: el.type || ''
-                        });
-                        idx++;
-                    }
-                }
-            });
-
-            // Inspect open shadow roots for web components
-            const allElements = root.querySelectorAll('*');
-            allElements.forEach(node => {
-                if (node.shadowRoot) {
-                    collectInteractive(node.shadowRoot);
-                }
-            });
-        }
-
-        collectInteractive(document);
-        return items;
-    }
-    """
+    from src.tools.web_browser_dom import INTERACTIVE_ELEMENTS_SCRIPT
     try:
-        res = _page.evaluate(script)
+        res = _page.evaluate(INTERACTIVE_ELEMENTS_SCRIPT)
         return res if isinstance(res, list) else []
     except Exception as e:
         print("[Browser Use] Failed to extract interactive elements:", e)
@@ -677,75 +620,9 @@ def browser_highlight_elements() -> str:
     if not _page_alive():
         if not _ensure_active_page():
             return _NOT_OPEN_MSG
-    script = """
-    () => {
-        function removeMarks(root) {
-            root.querySelectorAll('.meridian-mark-badge').forEach(b => b.remove());
-            root.querySelectorAll('.meridian-mark-outline').forEach(o => o.classList.remove('meridian-mark-outline'));
-            root.querySelectorAll('*').forEach(n => {
-                if (n.shadowRoot) removeMarks(n.shadowRoot);
-            });
-        }
-        removeMarks(document);
-        
-        let style = document.getElementById('meridian-mark-style');
-        if (!style) {
-            style = document.createElement('style');
-            style.id = 'meridian-mark-style';
-            style.innerHTML = `
-                .meridian-mark-outline { outline: 2px solid #ff5722 !important; outline-offset: 1px !important; }
-                .meridian-mark-badge {
-                    background: #ff5722 !important;
-                    color: #ffffff !important;
-                    font-size: 11px !important;
-                    font-weight: 900 !important;
-                    font-family: monospace !important;
-                    padding: 1px 4px !important;
-                    border-radius: 3px !important;
-                    position: absolute !important;
-                    z-index: 2147483647 !important;
-                    pointer-events: none !important;
-                    box-shadow: 0 1px 4px rgba(0,0,0,0.5) !important;
-                }
-            `;
-            document.head.appendChild(style);
-        }
-        
-        let idx = 1;
-        function highlightInRoot(root) {
-            const selector = 'button, a[href], input, textarea, select, [role="button"], [role="link"], [role="textbox"], [onclick]';
-            const elements = root.querySelectorAll(selector);
-            elements.forEach(el => {
-                const rect = el.getBoundingClientRect();
-                if (rect.width > 2 && rect.height > 2 &&
-                    rect.bottom >= 0 && rect.top <= window.innerHeight &&
-                    rect.right >= 0 && rect.left <= window.innerWidth) {
-                    const style = window.getComputedStyle(el);
-                    if (style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0') {
-                        el.classList.add('meridian-mark-outline');
-                        el.setAttribute('data-meridian-index', String(idx));
-                        const badge = document.createElement('span');
-                        badge.className = 'meridian-mark-badge';
-                        badge.innerText = `[${idx}]`;
-                        badge.style.top = `${rect.top + window.scrollY}px`;
-                        badge.style.left = `${rect.left + window.scrollX}px`;
-                        document.body.appendChild(badge);
-                        idx++;
-                    }
-                }
-            });
-
-            root.querySelectorAll('*').forEach(n => {
-                if (n.shadowRoot) highlightInRoot(n.shadowRoot);
-            });
-        }
-
-        highlightInRoot(document);
-        return idx - 1;
-    }
-    """
+    from src.tools.web_browser_dom import HIGHLIGHT_ELEMENTS_SCRIPT
     try:
-        count = _page.evaluate(script)
+        count = _page.evaluate(HIGHLIGHT_ELEMENTS_SCRIPT)
         return f"Highlighted {count} interactive elements on active screen."
     except Exception as e:
         return f"Failed to highlight elements: {e}"
@@ -876,14 +753,14 @@ _NOT_OPEN_MSG = "Error: Browser is not open (or the page went stale). Call brows
 
 # --- Scraping tools live in web_scraper.py (re-exported here for compat) ---
 from src.tools.web_scraper import (
-    sanitize_web_content_injection,
-    _BROWSER_UA,
-    _fetch_arxiv_cards,
-    _fetch_github_cards,
-    generate_tech_market_digest,
-    _is_public_http_url,
-    parse_youtube_content,
-    scrape_urls,
-    scrape_table,
-    schedule_scrape,
-)  # noqa: F401
+    _BROWSER_UA,  # noqa: F401
+    _fetch_arxiv_cards,  # noqa: F401
+    _fetch_github_cards,  # noqa: F401
+    _is_public_http_url,  # noqa: F401
+    generate_tech_market_digest,  # noqa: F401
+    parse_youtube_content,  # noqa: F401
+    sanitize_web_content_injection,  # noqa: F401
+    schedule_scrape,  # noqa: F401
+    scrape_table,  # noqa: F401
+    scrape_urls,  # noqa: F401
+)

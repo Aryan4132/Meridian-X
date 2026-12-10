@@ -1,6 +1,6 @@
 import os
 import subprocess
-from typing import Optional
+
 from src.core.llm_provider import call_llm_sync, scan_and_redact_secrets
 
 TEST_GEN_SYSTEM_PROMPT = """You are Meridian's Autonomous Unit Test Generator.
@@ -19,14 +19,14 @@ Analyze git diff changes against the 5 Review Pillars:
 Return structured markdown feedback with clear indicators (🔴 CRITICAL, 🟡 WARNING, 🟢 OK).
 """
 
-def generate_unit_tests(file_path: str, framework: str = "pytest", target_output: Optional[str] = None) -> str:
+def generate_unit_tests(file_path: str, framework: str = "pytest", target_output: str | None = None) -> str:
     """Generate comprehensive pytest or jest unit tests for a source file and optionally write them to disk."""
     abs_path = os.path.abspath(file_path)
     if not os.path.exists(abs_path) or not os.path.isfile(abs_path):
         return f"Error: File '{file_path}' not found or invalid."
 
     try:
-        with open(abs_path, "r", encoding="utf-8", errors="ignore") as f:
+        with open(abs_path, encoding="utf-8", errors="ignore") as f:
             code_content = f.read()
 
         sanitized_code = scan_and_redact_secrets(code_content)

@@ -1,9 +1,10 @@
+import logging
 import os
 import sys
-import logging
-import asyncio
+from collections.abc import AsyncGenerator
+from typing import Any
+
 import httpx
-from typing import Dict, Any, List, AsyncGenerator, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +18,7 @@ def get_ollama_base_url() -> str:
         return env_host
     return "http://127.0.0.1:11434"
 
-async def detect_ollama() -> Dict[str, Any]:
+async def detect_ollama() -> dict[str, Any]:
     """Detect if Ollama service is running on default or alternative ports."""
     configured_url = get_ollama_base_url()
     candidate_urls = [configured_url] + [f"http://127.0.0.1:{port}" for port in DEFAULT_PORTS if f"http://127.0.0.1:{port}" != configured_url]
@@ -55,11 +56,13 @@ async def detect_ollama() -> Dict[str, Any]:
         "detected_port": None
     }
 
-async def stream_pull_model(model_name: str, base_url: Optional[str] = None) -> AsyncGenerator[Dict[str, Any], None]:
+async def stream_pull_model(model_name: str, base_url: str | None = None) -> AsyncGenerator[dict[str, Any], None]:
     """Stream model download progress from Ollama service."""
     if not base_url:
         base_url = get_ollama_base_url()
 
+    pull_url = f"{base_url.rstrip('/')}/api/pull"
+    payload = {"name": model_name, "stream": True}
     timeout_cfg = httpx.Timeout(connect=10.0, read=300.0, write=300.0, pool=10.0)
     async with httpx.AsyncClient(timeout=timeout_cfg) as client:
         try:

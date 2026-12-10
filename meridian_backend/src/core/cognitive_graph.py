@@ -4,12 +4,12 @@ Replaces siloed vector RAG with a multi-hop, relational knowledge graph
 linking code symbols, API routes, user memories, and task execution history.
 """
 
-import os
-import time
 import json
-import sqlite3
 import logging
-from typing import Dict, List, Any, Optional, Set, Tuple
+import os
+import sqlite3
+import time
+from typing import Any
 
 logger = logging.getLogger("cognitive_graph")
 
@@ -25,7 +25,7 @@ class UnifiedCognitiveGraph:
     with multi-hop associative traversal and prompt enrichment.
     """
 
-    def __init__(self, db_path: Optional[str] = None):
+    def __init__(self, db_path: str | None = None):
         if not db_path:
             db_path = os.getenv("COGNITIVE_GRAPH_DB_PATH", DEFAULT_DB_PATH)
         self.db_path = os.path.abspath(db_path)
@@ -98,8 +98,8 @@ class UnifiedCognitiveGraph:
         node_id: str,
         node_type: str,
         name: str,
-        metadata: Optional[Dict[str, Any]] = None
-    ) -> Dict[str, Any]:
+        metadata: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         """Upserts a node into the cognitive graph."""
         now = time.time()
         meta_str = json.dumps(metadata or {})
@@ -124,8 +124,8 @@ class UnifiedCognitiveGraph:
         target: str,
         relation: str,
         weight: float = 1.0,
-        metadata: Optional[Dict[str, Any]] = None
-    ) -> Dict[str, Any]:
+        metadata: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         """Creates or strengthens an edge between two existing nodes."""
         edge_id = f"{source}->{relation}->{target}"
         now = time.time()
@@ -151,7 +151,7 @@ class UnifiedCognitiveGraph:
             "weight": weight
         }
 
-    def get_node(self, node_id: str) -> Optional[Dict[str, Any]]:
+    def get_node(self, node_id: str) -> dict[str, Any] | None:
         """Fetches a node by ID."""
         with self._get_connection() as conn:
             row = conn.execute("SELECT * FROM cognitive_nodes WHERE id = ?", (node_id,)).fetchone()
@@ -170,8 +170,8 @@ class UnifiedCognitiveGraph:
         self,
         node_id: str,
         direction: str = "both",
-        relation_filter: Optional[List[str]] = None
-    ) -> List[Dict[str, Any]]:
+        relation_filter: list[str] | None = None
+    ) -> list[dict[str, Any]]:
         """Returns direct neighbors connected to node_id."""
         results = []
         with self._get_connection() as conn:
@@ -221,8 +221,8 @@ class UnifiedCognitiveGraph:
         self,
         start_node_id: str,
         max_hops: int = 2,
-        relation_filter: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        relation_filter: list[str] | None = None
+    ) -> dict[str, Any]:
         """
         Executes Breadth-First Search (BFS) graph traversal out to max_hops.
         Returns connected subgraph with nodes, edges, and hop distances.
@@ -231,9 +231,9 @@ class UnifiedCognitiveGraph:
         if not start:
             return {"start_node": None, "nodes": [], "edges": [], "hops": 0}
 
-        visited_nodes: Dict[str, Dict[str, Any]] = {start_node_id: {**start, "hop": 0}}
-        discovered_edges: List[Dict[str, Any]] = []
-        queue: List[Tuple[str, int]] = [(start_node_id, 0)]
+        visited_nodes: dict[str, dict[str, Any]] = {start_node_id: {**start, "hop": 0}}
+        discovered_edges: list[dict[str, Any]] = []
+        queue: list[tuple[str, int]] = [(start_node_id, 0)]
 
         while queue:
             curr_id, curr_hop = queue.pop(0)
@@ -262,7 +262,7 @@ class UnifiedCognitiveGraph:
             "total_edges": len(discovered_edges)
         }
 
-    def find_nodes(self, query: str, limit: int = 5) -> List[Dict[str, Any]]:
+    def find_nodes(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
         """Fuzzy/keyword match for nodes by id, name, or metadata."""
         q = f"%{query.strip().lower()}%"
         matches = []
@@ -362,7 +362,7 @@ class UnifiedCognitiveGraph:
         context_lines.append("════════════════════════════════════════════\n")
         return "\n".join(context_lines)
 
-    def fts_search(self, query: str, limit: int = 10) -> List[Dict[str, Any]]:
+    def fts_search(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
         """Performs full-text keyword search across cognitive nodes via FTS5."""
         clean_q = "".join(c if c.isalnum() or c.isspace() else " " for c in query).strip()
         if not clean_q:
@@ -439,7 +439,7 @@ class UnifiedCognitiveGraph:
 
 
 # Module-level singleton
-_GRAPH_INSTANCE: Optional[UnifiedCognitiveGraph] = None
+_GRAPH_INSTANCE: UnifiedCognitiveGraph | None = None
 
 def get_cognitive_graph() -> UnifiedCognitiveGraph:
     """Returns initialized singleton UnifiedCognitiveGraph instance."""

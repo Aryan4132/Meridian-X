@@ -2,9 +2,9 @@
 perception.py — Consolidated JARVIS Perception, Sensor & Spatial Intelligence Engine
 """
 
-import time
 import logging
-from typing import Dict, Any, List, Optional
+import time
+from typing import Any
 
 logger = logging.getLogger("meridian_perception")
 
@@ -22,7 +22,7 @@ def is_gaze_tracking_available() -> bool:
     except ImportError:
         return False
 
-def start_gaze_tracking() -> Dict[str, Any]:
+def start_gaze_tracking() -> dict[str, Any]:
     global _gaze_active, _last_gaze_timestamp
     _gaze_active = True
     _last_gaze_timestamp = time.time()
@@ -31,13 +31,13 @@ def start_gaze_tracking() -> Dict[str, Any]:
     logger.info(f"[GazeTracker] Started gaze tracking ({status})")
     return {"status": "success", "mode": status, "timestamp": _last_gaze_timestamp}
 
-def stop_gaze_tracking() -> Dict[str, Any]:
+def stop_gaze_tracking() -> dict[str, Any]:
     global _gaze_active
     _gaze_active = False
     logger.info("[GazeTracker] Stopped gaze tracking")
     return {"status": "stopped", "timestamp": time.time()}
 
-def get_current_gaze() -> Dict[str, Any]:
+def get_current_gaze() -> dict[str, Any]:
     global _last_gaze_direction, _last_gaze_timestamp
     if not _gaze_active:
         return {"active": False, "direction": "unknown", "dim_suggested": False}
@@ -56,7 +56,7 @@ def get_current_gaze() -> Dict[str, Any]:
         "timestamp": now
     }
 
-def update_gaze_position(x_ratio: float, y_ratio: float) -> Dict[str, Any]:
+def update_gaze_position(x_ratio: float, y_ratio: float) -> dict[str, Any]:
     global _last_gaze_direction, _last_gaze_timestamp
     _last_gaze_timestamp = time.time()
     
@@ -77,10 +77,10 @@ def update_gaze_position(x_ratio: float, y_ratio: float) -> Dict[str, Any]:
 # -------------------------------------------------------------------
 # Camera Sentinel & Motion Feeds
 # -------------------------------------------------------------------
-_camera_feeds: Dict[str, Dict[str, Any]] = {}
-_motion_alerts: List[Dict[str, Any]] = []
+_camera_feeds: dict[str, dict[str, Any]] = {}
+_motion_alerts: list[dict[str, Any]] = []
 
-def register_camera_feed(camera_id: str, rtsp_url: str, name: str = "Workspace Cam") -> Dict[str, Any]:
+def register_camera_feed(camera_id: str, rtsp_url: str, name: str = "Workspace Cam") -> dict[str, Any]:
     doc = {
         "camera_id": camera_id,
         "rtsp_url": rtsp_url,
@@ -93,7 +93,7 @@ def register_camera_feed(camera_id: str, rtsp_url: str, name: str = "Workspace C
     logger.info(f"[CameraSentinel] Registered camera feed '{name}' ({camera_id})")
     return doc
 
-def list_camera_feeds() -> List[Dict[str, Any]]:
+def list_camera_feeds() -> list[dict[str, Any]]:
     return list(_camera_feeds.values())
 
 def unregister_camera_feed(camera_id: str) -> bool:
@@ -103,7 +103,7 @@ def unregister_camera_feed(camera_id: str) -> bool:
         return True
     return False
 
-def ingest_motion_event(camera_id: str, detected_objects: List[str], snapshot_url: Optional[str] = None) -> Dict[str, Any]:
+def ingest_motion_event(camera_id: str, detected_objects: list[str], snapshot_url: str | None = None) -> dict[str, Any]:
     now = time.time()
     event = {
         "event_id": f"evt-{int(now * 1000)}",
@@ -122,15 +122,15 @@ def ingest_motion_event(camera_id: str, detected_objects: List[str], snapshot_ur
     logger.info(f"[CameraSentinel] Motion alert on {camera_id}: {detected_objects}")
     return event
 
-def get_recent_alerts(limit: int = 10) -> List[Dict[str, Any]]:
+def get_recent_alerts(limit: int = 10) -> list[dict[str, Any]]:
     return _motion_alerts[:limit]
 
 # -------------------------------------------------------------------
 # AR Smart Glasses HUD Bridge
 # -------------------------------------------------------------------
-_connected_headsets: Dict[str, Dict[str, Any]] = {}
+_connected_headsets: dict[str, dict[str, Any]] = {}
 
-def register_ar_headset(device_id: str, device_type: str = "XREAL Air 2", resolution: str = "1920x1080") -> Dict[str, Any]:
+def register_ar_headset(device_id: str, device_type: str = "XREAL Air 2", resolution: str = "1920x1080") -> dict[str, Any]:
     headset = {
         "device_id": device_id,
         "device_type": device_type,
@@ -143,7 +143,7 @@ def register_ar_headset(device_id: str, device_type: str = "XREAL Air 2", resolu
     logger.info(f"[AR Bridge] Registered AR headset {device_id} ({device_type})")
     return headset
 
-def list_ar_headsets() -> List[Dict[str, Any]]:
+def list_ar_headsets() -> list[dict[str, Any]]:
     return list(_connected_headsets.values())
 
 def unregister_ar_headset(device_id: str) -> bool:
@@ -153,7 +153,7 @@ def unregister_ar_headset(device_id: str) -> bool:
         return True
     return False
 
-def push_ar_hud_payload(device_id: str, title: str, text: str, hud_position: str = "top_right") -> Dict[str, Any]:
+def push_ar_hud_payload(device_id: str, title: str, text: str, hud_position: str = "top_right") -> dict[str, Any]:
     payload = {
         "device_id": device_id,
         "title": title,
@@ -169,14 +169,14 @@ def push_ar_hud_payload(device_id: str, title: str, text: str, hud_position: str
 # -------------------------------------------------------------------
 # Predictive Engine & Context Pre-Warmer
 # -------------------------------------------------------------------
-_habit_model: Dict[str, Any] = {
+_habit_model: dict[str, Any] = {
     "preferred_work_hours": "09:00-18:00",
     "frequent_tools": ["read_file", "search_web", "git_status"],
     "active_project": None
 }
-_prewarmed_contexts: Dict[str, Any] = {}
+_prewarmed_contexts: dict[str, Any] = {}
 
-def prewarm_context_for_intent(intent: str, workspace_path: str = ".") -> Dict[str, Any]:
+def prewarm_context_for_intent(intent: str, workspace_path: str = ".") -> dict[str, Any]:
     now = time.time()
     context_doc = {
         "intent": intent,
@@ -189,7 +189,7 @@ def prewarm_context_for_intent(intent: str, workspace_path: str = ".") -> Dict[s
     logger.info(f"[PredictiveEngine] Pre-warmed context for intent '{intent}' in '{workspace_path}'")
     return context_doc
 
-def predict_next_action(user_history: List[str]) -> Dict[str, Any]:
+def predict_next_action(user_history: list[str]) -> dict[str, Any]:
     if not user_history:
         return {"predicted_action": "search_files", "confidence": 0.5}
         
@@ -210,7 +210,7 @@ def predict_next_action(user_history: List[str]) -> Dict[str, Any]:
         "timestamp": time.time()
     }
 
-def get_habit_profile() -> Dict[str, Any]:
+def get_habit_profile() -> dict[str, Any]:
     return _habit_model
 
 # -------------------------------------------------------------------
@@ -219,7 +219,7 @@ def get_habit_profile() -> Dict[str, Any]:
 _last_briefing_time: float = 0.0
 _BRIEFING_COOLDOWN: float = 1800.0
 
-def generate_presence_briefing(user_name: str = "User") -> Dict[str, Any]:
+def generate_presence_briefing(user_name: str = "User") -> dict[str, Any]:
     global _last_briefing_time
     now = time.time()
     if now - _last_briefing_time < _BRIEFING_COOLDOWN:

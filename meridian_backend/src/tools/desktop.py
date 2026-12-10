@@ -1,16 +1,18 @@
 import logging
 import os
+
 import mss
 import mss.tools
-
 
 try:
     import pyautogui
     pyautogui.FAILSAFE = True
 except Exception:
     pyautogui = None
-from typing import Dict, Any, List, Union, Optional
+from typing import Union
+
 from src.core.audit_logger import log_sensitive_action
+
 
 def screenshot(output_path: str) -> str:
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
@@ -116,7 +118,7 @@ def gui_type(text: str, interval: float = 0.05) -> str:
         log_sensitive_action("GUI_INPUT", "type", {"text_len": len(text), "interval": interval, "error": str(e)}, "FAILED")
         return f"GUI action failed: {e}"
 
-def gui_hotkey(keys: Union[str, List[str]]) -> str:
+def gui_hotkey(keys: Union[str, list[str]]) -> str:
     key_list = [keys] if isinstance(keys, str) else keys
     if pyautogui is None:
         return "Error: PyAutoGUI is unavailable on this platform."
@@ -148,9 +150,9 @@ def get_mouse_position() -> str:
     return f"Current Mouse Position: x={pos.x}, y={pos.y}"
 
 # --- Visual Screen Segmentation & Anchor Mapping ---
-active_screen_segments: Dict[str, Dict[str, int]] = {}
+active_screen_segments: dict[str, dict[str, int]] = {}
 
-def find_ui_elements_pil(image_path: str) -> List[List[int]]:
+def find_ui_elements_pil(image_path: str) -> list[list[int]]:
     from PIL import Image, ImageFilter
     try:
         img = Image.open(image_path)
@@ -255,7 +257,7 @@ def screenshot_to_code(image_path: str, tech_stack: str = "html/css/vanilla js")
 
 
 
-def explain_active_screen(focus_area: Optional[str] = None) -> str:
+def explain_active_screen(focus_area: str | None = None) -> str:
     """Capture the active desktop/window, extract visual & text content, and provide an actionable diagnosis."""
     import tempfile
 

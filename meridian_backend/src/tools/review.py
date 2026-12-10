@@ -1,8 +1,8 @@
+import glob
 import logging
 import os
-import glob
 import subprocess
-from typing import List, Dict, Any
+
 from src.core.llm_provider import call_llm_sync, scan_and_redact_secrets
 
 REVIEW_SYSTEM_PROMPT = """You are Meridian's code auditor and reviewer. Switched to REVIEWER mode.
@@ -29,7 +29,7 @@ def review_file(path: str) -> str:
     if not os.path.exists(path) or not os.path.isfile(path):
         return f"Error: File '{path}' not found or is not a valid file."
     try:
-        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+        with open(path, encoding="utf-8", errors="ignore") as f:
             code = f.read()
             
         sanitized_code = scan_and_redact_secrets(code)

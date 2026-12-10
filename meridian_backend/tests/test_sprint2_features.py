@@ -49,8 +49,9 @@ def test_workspace_macro_presets():
     res = apply_workspace_preset("dev")
     assert "Dev Mode" in res
 
-def test_natural_language_tool_creation():
+def test_natural_language_tool_creation(tmp_path, monkeypatch):
     """Verify AST validation and dynamic tool creation (AST-13)."""
+    monkeypatch.setattr("src.tools.dynamic_manager.DYNAMIC_TOOLS_DIR", str(tmp_path / "dynamic_tools"))
     code = "def custom_test_func():\n    return 'hello_test'"
     res = create_dynamic_tool("test_dynamic_tool", "A test tool", code)
     assert "Successfully created" in res

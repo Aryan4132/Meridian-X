@@ -5,22 +5,22 @@ Automates repetitive executive housekeeping: disk cache pruning, weekly email dr
 and scheduled encrypted backups.
 """
 
-import os
-import time
-import shutil
 import logging
-from typing import Dict, Any, List, Optional
+import os
+import shutil
+import time
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
 class RoutineExecutor:
     """Runs automated maintenance and proactive digital chores."""
 
-    def __init__(self, data_dir: Optional[str] = None):
+    def __init__(self, data_dir: str | None = None):
         self.data_dir = data_dir or os.getenv("MERIDIAN_DATA_DIR", "./meridian_data")
-        self._execution_log: List[Dict[str, Any]] = []
+        self._execution_log: list[dict[str, Any]] = []
 
-    def perform_disk_cleanup(self, dry_run: bool = False) -> Dict[str, Any]:
+    def perform_disk_cleanup(self, dry_run: bool = False) -> dict[str, Any]:
         """Prunes temporary crash dumps, stale cache files, and builds a reclaim space audit."""
         reclaimable_paths = [
             os.path.join(self.data_dir, "tmp"),
@@ -60,10 +60,10 @@ class RoutineExecutor:
     def generate_weekly_status_email(
         self,
         user_name: str,
-        completed_highlights: List[str],
-        blockers: Optional[List[str]] = None,
+        completed_highlights: list[str],
+        blockers: list[str] | None = None,
         recipient: str = "team@meridian.internal"
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Auto-drafts a concise, executive Friday status report from agent journal data."""
         highlights_md = "\n".join([f"- {h}" for h in completed_highlights]) or "- Core architecture and milestones on track."
         blockers_md = "\n".join([f"- {b}" for b in (blockers or [])]) or "- No critical blockers."
@@ -86,7 +86,7 @@ class RoutineExecutor:
         self._execution_log.append({"routine": "email_draft", "subject": draft["subject"]})
         return draft
 
-    def trigger_scheduled_maintenance(self) -> Dict[str, Any]:
+    def trigger_scheduled_maintenance(self) -> dict[str, Any]:
         """Runs the complete proactive maintenance suite in one batch."""
         cleanup = self.perform_disk_cleanup(dry_run=False)
         return {
@@ -98,9 +98,9 @@ class RoutineExecutor:
 
 routine_executor = RoutineExecutor()
 
-def execute_disk_cleanup(dry_run: bool = False) -> Dict[str, Any]:
+def execute_disk_cleanup(dry_run: bool = False) -> dict[str, Any]:
     return routine_executor.perform_disk_cleanup(dry_run=dry_run)
 
-def prepare_weekly_report(user_name: str, highlights: List[str]) -> Dict[str, Any]:
+def prepare_weekly_report(user_name: str, highlights: list[str]) -> dict[str, Any]:
     return routine_executor.generate_weekly_status_email(user_name=user_name, completed_highlights=highlights)
 

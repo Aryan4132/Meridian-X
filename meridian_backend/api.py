@@ -9,68 +9,67 @@ for _stream in (sys.stdout, sys.stderr):
         except Exception:
             pass
 
+import logging
 import os
 import time
 import uuid
-import json
-import random
-import platform
-import logging
-import asyncio
+from contextvars import ContextVar
+from typing import Any, cast
+
 import psutil
-from contextlib import asynccontextmanager
-from typing import cast, Any, Dict, List, Optional
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, Depends
-from fastapi.responses import Response
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
-from prometheus_client import Counter, Histogram, Gauge, generate_latest, CONTENT_TYPE_LATEST
-from contextvars import ContextVar
 
-from src.core.mcp_client import mcp_manager
 from src.core.config import ENV_FILE as env_path
-from dotenv import load_dotenv
+
 if os.path.exists(env_path):
     load_dotenv(env_path)
 
-from src.core.auth import require_api_key
-from src.core.security_middleware import MaxBodySizeMiddleware, TrustedOriginMiddleware, SecurityHeadersMiddleware
-from src.api.deps import (
-    limiter,
-    TTSRequest,
-    ModelSettings,
-    ChatRequest,
-    generate_sse_session_token,
-    validate_sse_session_token,
-    run_pip_audit_vulnerability_scanner,
-    configure_localhost_tls_cert,
-    ENV_KEY_MAP,
-    ensure_port_available,
-)
-from src.api.chat import router as chat_router
 import src.api.voice as voice_module
+from src.api.chat import router as chat_router
+from src.api.deps import (
+    ENV_KEY_MAP,  # noqa: F401
+    ChatRequest,  # noqa: F401
+    ModelSettings,  # noqa: F401
+    TTSRequest,  # noqa: F401
+    configure_localhost_tls_cert,  # noqa: F401
+    ensure_port_available,
+    generate_sse_session_token,  # noqa: F401
+    limiter,
+    run_pip_audit_vulnerability_scanner,  # noqa: F401
+    validate_sse_session_token,  # noqa: F401
+)
 from src.api.voice import router as voice_router
+from src.core.auth import require_api_key
+from src.core.security_middleware import MaxBodySizeMiddleware, SecurityHeadersMiddleware, TrustedOriginMiddleware
+
 
 def get_tts_engine():
     return voice_module.get_tts_engine()
 
 
-from src.api.rag import router as rag_router
-from src.api.vault import router as vault_router
-from src.api.scheduler import router as scheduler_router
-from src.api.mcp import router as mcp_router
-from src.api.system import router as system_router
-from src.api.perception import router as perception_router
-from src.api.models_mgmt import router as models_router
 from src.api.automation import router as automation_router
-from src.api.swarm import router as swarm_router
-from src.api.profile import router as profile_router
-from src.api.workspace import router as workspace_router
-from src.api.websockets import router as websockets_router
 from src.api.browser_extension import router as browser_extension_router
+from src.api.mcp import router as mcp_router
+from src.api.models_mgmt import router as models_router
+from src.api.perception import router as perception_router
+from src.api.profile import router as profile_router
+from src.api.rag import router as rag_router
+from src.api.scheduler import router as scheduler_router
+from src.api.swarm import router as swarm_router
+from src.api.system import router as system_router
+from src.api.vault import router as vault_router
+from src.api.websockets import router as websockets_router
+from src.api.workspace import router as workspace_router
 from src.core.lifespan import lifespan
-from database import get_ollama_client_host  # re-export for backwards compatibility
+from database import get_ollama_client_host  # noqa: F401
+from src.core.mcp_client import mcp_manager  # noqa: F401
+
 
 class EndpointFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
@@ -95,6 +94,7 @@ app = FastAPI(
     dependencies=[Depends(require_api_key)],
 )
 from slowapi import _rate_limit_exceeded_handler
+
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, cast(Any, _rate_limit_exceeded_handler))
 

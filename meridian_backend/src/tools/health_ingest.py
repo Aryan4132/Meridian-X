@@ -9,9 +9,9 @@ reported as "no data" — never as fabricated readings.
 """
 
 import time
-from typing import Dict, Any, Optional
+from typing import Any
 
-_health_cache: Dict[str, Any] = {
+_health_cache: dict[str, Any] = {
     "steps": None,
     "sleep_hours": None,
     "resting_heart_rate": None,
@@ -31,9 +31,9 @@ def _fmt(value: Any, unit: str, thousands: bool = False) -> str:
 
 def sync_wearable_health_data(
     source: str = "manual_entry",
-    steps: Optional[int] = None,
-    sleep_hours: Optional[float] = None,
-    heart_rate: Optional[int] = None,
+    steps: int | None = None,
+    sleep_hours: float | None = None,
+    heart_rate: int | None = None,
 ) -> str:
     """Records explicitly provided health metrics into the health register."""
     global _health_cache
@@ -55,6 +55,6 @@ def sync_wearable_health_data(
     )
 
 
-def get_health_metrics_summary() -> Dict[str, Any]:
+def get_health_metrics_summary() -> dict[str, Any]:
     """Returns the latest ingested health telemetry dictionary."""
     return dict(_health_cache)

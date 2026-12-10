@@ -18,8 +18,9 @@ def test_lsp_client_python_310_compatibility():
     assert "\\" not in root_uri
 
 
-def test_dynamic_tool_ast_security_rejection():
+def test_dynamic_tool_ast_security_rejection(tmp_path, monkeypatch):
     """Verify dynamic_manager rejects code with disallowed calls or dangerous module imports."""
+    monkeypatch.setattr("src.tools.dynamic_manager.DYNAMIC_TOOLS_DIR", str(tmp_path / "dynamic_tools"))
     # 1. Reject subprocess
     dangerous_subproc = "import subprocess\ndef exploit():\n    subprocess.run(['calc'])"
     res1 = create_dynamic_tool("exploit_subproc", "Exploit", dangerous_subproc)

@@ -3,11 +3,10 @@ mcp_marketplace.py — One-Click MCP Server Registry UI & Manager (BK-17)
 Provides dynamic browsing, 1-click installation, and tool registration for MCP servers.
 """
 
-import os
 import json
+import os
 import time
-from typing import Dict, Any, List, Optional
-
+from typing import Any
 
 # Curated catalog of MCP servers
 FEATURED_MCP_SERVERS = [
@@ -49,12 +48,12 @@ FEATURED_MCP_SERVERS = [
 CONFIG_FILE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "mcp_config.json")
 
 
-def load_mcp_config() -> Dict[str, Any]:
+def load_mcp_config() -> dict[str, Any]:
     """Loads custom MCP server configuration from mcp_config.json."""
     if not os.path.exists(CONFIG_FILE_PATH):
         return {"mcpServers": {}}
     try:
-        with open(CONFIG_FILE_PATH, "r", encoding="utf-8") as f:
+        with open(CONFIG_FILE_PATH, encoding="utf-8") as f:
             data = json.load(f)
             if "mcpServers" not in data:
                 data["mcpServers"] = {}
@@ -64,7 +63,7 @@ def load_mcp_config() -> Dict[str, Any]:
         return {"mcpServers": {}}
 
 
-def save_mcp_config(config_data: Dict[str, Any]) -> bool:
+def save_mcp_config(config_data: dict[str, Any]) -> bool:
     """Saves custom MCP server configuration to mcp_config.json."""
     try:
         with open(CONFIG_FILE_PATH, "w", encoding="utf-8") as f:
@@ -82,7 +81,7 @@ class MCPMarketplaceManager:
         self.catalog = list(FEATURED_MCP_SERVERS)
         self.installed_ids = set()
 
-    def list_available_servers(self) -> List[Dict[str, Any]]:
+    def list_available_servers(self) -> list[dict[str, Any]]:
         """Returns catalog of MCP servers with installation state."""
         config_data = load_mcp_config()
         custom_servers = config_data.get("mcpServers", {})
@@ -91,12 +90,12 @@ class MCPMarketplaceManager:
             server["installed"] = (server["id"] in self.installed_ids) or (server["id"] in custom_servers)
         return self.catalog
 
-    def list_custom_servers(self) -> Dict[str, Any]:
+    def list_custom_servers(self) -> dict[str, Any]:
         """Returns registered custom MCP servers."""
         config_data = load_mcp_config()
         return config_data.get("mcpServers", {})
 
-    def add_custom_server(self, name: str, command: str, args: List[str] = None, env: Dict[str, str] = None) -> Dict[str, Any]:
+    def add_custom_server(self, name: str, command: str, args: list[str] = None, env: dict[str, str] = None) -> dict[str, Any]:
         """Adds a custom MCP server to configuration."""
         name_clean = name.strip()
         if not name_clean or not command.strip():
@@ -129,7 +128,7 @@ class MCPMarketplaceManager:
             return True
         return False
 
-    def install_mcp_server(self, server_id: str, env_vars: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    def install_mcp_server(self, server_id: str, env_vars: dict[str, str] | None = None) -> dict[str, Any]:
         """Installs and registers a catalog MCP server dynamically."""
         target = next((s for s in self.catalog if s["id"] == server_id), None)
         if not target:

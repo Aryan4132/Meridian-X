@@ -1,19 +1,25 @@
-import os
-import time
 import glob
-import threading
 import json
+import os
+import threading
+import time
+
 import mss
+
 try:
     import pyautogui
 except Exception:
     pyautogui = None
 import ollama
+
 try:
-    from database import get_ollama_client_host
+    from database import get_mongo_db, get_ollama_client_host
 except ImportError:
     def get_ollama_client_host():
         return "http://localhost:11434"
+
+    def get_mongo_db():
+        return None
 
 
 # Active recording states
@@ -172,8 +178,9 @@ def replay_workflow(name: str) -> str:
                 # BUG-43 fix: pyautogui.typewrite() silently drops non-ASCII characters
                 # (accented, CJK, emoji). Use clipboard paste for full Unicode support.
                 try:
-                    import pyperclip
                     import platform
+
+                    import pyperclip
                     pyperclip.copy(text)
                     paste_key = 'command' if platform.system() == 'Darwin' else 'ctrl'
                     pyautogui.hotkey(paste_key, 'v')

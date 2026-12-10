@@ -1,14 +1,16 @@
 """Lifespan background service lifecycle manager for Meridian-X."""
 
-import os
 import asyncio
 import logging
+import os
 import platform
 import threading
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
-from src.core.mcp_client import mcp_manager
+
 from src.api.deps import ENV_KEY_MAP
+from src.core.mcp_client import mcp_manager
 
 logger = logging.getLogger("meridian.startup")
 

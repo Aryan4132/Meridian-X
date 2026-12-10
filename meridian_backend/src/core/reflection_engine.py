@@ -4,12 +4,12 @@ Captures user corrections, extracts actionable rules from mistakes,
 persists lessons to CognitiveGraph, and recalls past successful trajectories.
 """
 
+import json
+import logging
 import re
 import time
 import uuid
-import json
-import logging
-from typing import Dict, List, Any, Optional
+from typing import Any
 
 logger = logging.getLogger("reflection_engine")
 
@@ -21,7 +21,7 @@ CORRECTION_PATTERNS = [
 ]
 
 
-def detect_user_correction(text: str) -> Optional[str]:
+def detect_user_correction(text: str) -> str | None:
     """Detects explicit correction cues in user messages and extracts the constraint."""
     if not text or len(text.strip()) < 5:
         return None
@@ -47,7 +47,7 @@ class ReflectionEngine:
             self._cg = get_cognitive_graph()
         return self._cg
 
-    def record_learned_lesson(self, rule: str, category: str = "correction", context: Optional[str] = None) -> Dict[str, Any]:
+    def record_learned_lesson(self, rule: str, category: str = "correction", context: str | None = None) -> dict[str, Any]:
         """Persists a learned lesson node in the cognitive graph."""
         node_id = f"lesson_{int(time.time() * 1000)}_{uuid.uuid4().hex[:8]}"
         meta = {
@@ -64,7 +64,7 @@ class ReflectionEngine:
             metadata=meta
         )
 
-    def record_task_experience(self, goal: str, tools_used: List[str], outcome: str) -> Dict[str, Any]:
+    def record_task_experience(self, goal: str, tools_used: list[str], outcome: str) -> dict[str, Any]:
         """Saves a successful task trajectory for few-shot experience replay."""
         node_id = f"exp_{int(time.time() * 1000)}_{uuid.uuid4().hex[:8]}"
         meta = {
@@ -80,7 +80,7 @@ class ReflectionEngine:
             metadata=meta
         )
 
-    def get_relevant_lessons(self, query: str, limit: int = 4) -> List[str]:
+    def get_relevant_lessons(self, query: str, limit: int = 4) -> list[str]:
         """Retrieves top learned rules and constraints relevant to the active query."""
         if not query or not query.strip():
             return []
@@ -113,7 +113,7 @@ class ReflectionEngine:
             logger.debug(f"Failed to query lessons: {e}")
             return []
 
-    def get_relevant_experiences(self, query: str, limit: int = 2) -> List[Dict[str, Any]]:
+    def get_relevant_experiences(self, query: str, limit: int = 2) -> list[dict[str, Any]]:
         """Retrieves top past successful trajectories relevant to the active query."""
         if not query or not query.strip():
             return []
@@ -152,7 +152,7 @@ class ReflectionEngine:
             return []
 
 
-_reflection_engine_instance: Optional[ReflectionEngine] = None
+_reflection_engine_instance: ReflectionEngine | None = None
 
 
 def get_reflection_engine() -> ReflectionEngine:

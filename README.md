@@ -4,7 +4,7 @@
 
 ![Meridian-X Logo](logo.png)
 
-[![Version](https://img.shields.io/badge/version-0.1.8-blueviolet)](https://github.com/Aryan4132/Meridian-X/releases)
+[![Version](https://img.shields.io/badge/version-0.1.9-blueviolet)](https://github.com/Aryan4132/Meridian-X/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-blue?logo=tauri&logoColor=white)](https://tauri.app)
 [![Flutter](https://img.shields.io/badge/Flutter-v3.29%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
@@ -22,8 +22,9 @@
 
 ### 🧠 Autonomous ReAct Reasoning Engine
 
-- **Reasoning Loop**: Asynchronous *Reason → Act → Observe* execution stream with live Server-Sent Events (SSE).
-- **Multi-Model Support**: Powered by local models via Ollama (Qwen2.5-Coder, Llama 3, DeepSeek) or cloud APIs (OpenAI, Anthropic, Gemini, Groq, OpenRouter).
+- **Reasoning Loop**: Asynchronous *Reason → Act → Observe* execution stream with live Server-Sent Events (SSE), cloud/local stop sequences, and mid-stream cancellation propagation.
+- **Smart Routing & Tool Retrieval**: Word-boundary complexity routing and IDF-weighted `tool_indexer` retrieval with execution feedback scoring, keeping prompts compact (`<= 30` core tools in default prompt).
+- **Multi-Model Support**: Powered by local models via Ollama (Qwen2.5-Coder, Llama 3, DeepSeek) or cloud APIs (OpenAI, Anthropic, Gemini, Groq, OpenRouter), backed by an offline deterministic eval harness (`src/core/agent_eval.py`).
 - **Self-Healing & Auto-Correction**: Intercepts tool errors, syntax failures, and parameter mismatches automatically.
 
 ### 🛡️ Multi-Tier Safety & Execution Controls
@@ -46,7 +47,7 @@
 
 ### ⚡ Local Vector Memory & Codebase Graph (Neural RAG)
 
-- **Document & Code Ingestion**: Parses PDF, Markdown, Python, DOCX, and JSON into a localized SQLite WAL database with vector embeddings.
+- **Document & Code Ingestion**: Parses PDF, Markdown, Python, DOCX, and JSON into a localized SQLite WAL database with vector embeddings, non-destructive `summarized = 1` conversation archival, and stateful semantic cache bypass.
 - **Code Graph AST**: Parses symbol definitions, callers, callees, and change impact matrices.
 
 ### 📱 Meridian-X Mobile (Standalone & Desktop Companion)
@@ -204,9 +205,9 @@ flutter build apk --release
 adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 
-Without `android/key.properties` the release APK is signed with the debug key: fine for sideloading, not accepted by the Play Store. See `android/key.properties.example`.
+Without `android/key.properties` the release APK falls back to the debug key for local sideloading (set `MERIDIAN_STRICT_RELEASE_SIGNING=true` to fail unsigned release builds). See `android/key.properties.example`.
 
-**Pairing with the desktop over Wi-Fi**: the backend only listens on `127.0.0.1` by default. To let your phone connect:
+**Pairing with the desktop over Wi-Fi**: the backend and mobile bridge both bind to `127.0.0.1` by default. To let your phone connect:
 
 1. Add `MERIDIAN_BIND_HOST=0.0.0.0` to `.env` and restart Meridian-X.
 2. Allow port `4132` through the PC's firewall.
@@ -218,9 +219,19 @@ The QR code carries a pairing token derived from your `MERIDIAN_API_KEY`. Connec
 
 ## 🛡️ Security & Safety Gates
 
-- **Encrypted Credential Vault**: Third-party API keys are stored in an AES-GCM encrypted local vault using hardware-bound key derivation.
-- **Loopback by default**: The backend binds to `127.0.0.1` unless you set `MERIDIAN_BIND_HOST`. Requests from other machines need the API key, and every WebSocket needs a token. The only exception is the desktop app on the same machine; other websites open in your browser can't connect.
-- **CORS Protection**: Restricted to local application origins (`tauri://localhost`, `http://localhost:5173`).
+- **Encrypted Credential Vault**: API keys, SMTP passwords, and MongoDB URIs are stored encrypted at rest via the AES-GCM local vault (`MeridianVault`), masked in `/api/profile/*` responses, and never written in plaintext to `.env`.
+- **Loopback by Default**: Both `api.py` / `main.py` (`4132`) and `mobile_bridge_service.py` (`4133`) bind to `127.0.0.1` unless you set `MERIDIAN_BIND_HOST`. External requests require the API key, and WebSockets validate tokens or trusted local desktop origins.
+- **CORS & Transport Hardening**: Bridge/API CORS is restricted to explicit desktop/local origins (`tauri://localhost`, `http://localhost:5173`, `127.0.0.1`); Android drops global user-installed CA trust and enforces HTTPS on remote cloud API endpoints.
+
+---
+
+## 🧪 Verification & CI/CD
+
+GitHub Actions (`.github/workflows/verify.yml` and `release.yml`) validates every push/PR and tagged release across all platforms:
+
+- **Backend**: `ruff check src --select F821,F601,B023,B006` and `pytest tests/` (hermetic temp-dir test isolation).
+- **Frontend**: `npm --prefix meridian_frontend run build` (`tsc --noEmit && vite build`).
+- **Mobile**: `flutter analyze` and `flutter test` (`meridian_mobile/`).
 
 ---
 

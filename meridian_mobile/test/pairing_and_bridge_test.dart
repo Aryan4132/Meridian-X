@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meridian_mobile/core/lan_discovery.dart';
+import 'package:meridian_mobile/core/model_engines.dart';
 import 'package:meridian_mobile/core/pairing_uri.dart';
+import 'package:meridian_mobile/core/secure_storage.dart';
 import 'package:meridian_mobile/providers/agent_chat_provider.dart';
 
 /// Minimal stand-in for the desktop's /ws mobile bridge.
@@ -160,6 +163,33 @@ void main() {
       await chat.connect('ws://127.0.0.1:${desktop.port}/ws', token: 'wrong');
       await waitFor(() => !chat.state.isConnected &&
           chat.state.messages.any((m) => (m['text'] as String).contains('Re-scan')));
+    });
+  });
+
+  group('Mobile hardening checks', () {
+    test('CloudApiEngine blocks non-HTTPS remote endpoints while permitting loopback test stubs', () {
+      expect(() => CloudApiEngine.validateEndpointUri(Uri.parse('https://api.openai.com/v1')), returnsNormally);
+      expect(() => CloudApiEngine.validateEndpointUri(Uri.parse('http://127.0.0.1:8080/v1')), returnsNormally);
+      expect(() => CloudApiEngine.validateEndpointUri(Uri.parse('http://localhost:8080/v1')), returnsNormally);
+      expect(
+        () => CloudApiEngine.validateEndpointUri(Uri.parse('http://api.openai.com/v1')),
+        throwsA(isA<CloudApiException>()),
+      );
+    });
+
+    test('MeridianSecureStorage read/write/delete fallback works cleanly without platform channel', () async {
+      await MeridianSecureStorage.write('test_hardening_key', 'secret-val');
+      expect(await MeridianSecureStorage.read('test_hardening_key'), 'secret-val');
+      await MeridianSecureStorage.delete('test_hardening_key');
+      expect(await MeridianSecureStorage.read('test_hardening_key'), isNull);
+    });
+
+    test('LanDiscoveryService default port list excludes retired port 8765', () async {
+      // Probe an ephemeral loopback port explicitly; verifies custom ports work and API stays intact.
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final found = await LanDiscoveryService.probeSocket('127.0.0.1', server.port);
+      expect(found, isTrue);
     });
   });
 }

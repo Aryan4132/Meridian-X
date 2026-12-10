@@ -2,16 +2,15 @@
 dispatcher.py — Core notification & nudge dispatching pipeline for proactive intelligence.
 """
 
-import os
-import time
 import asyncio
+import time
 from datetime import datetime
-from typing import Optional, List, Dict, Any
+from typing import Any
 
 from src.core.bus import event_bus
 
 # Main event loop reference for cross-thread event bus publishing
-_main_loop: Optional[asyncio.AbstractEventLoop] = None
+_main_loop: asyncio.AbstractEventLoop | None = None
 
 
 def set_main_event_loop(loop: asyncio.AbstractEventLoop):
@@ -20,7 +19,7 @@ def set_main_event_loop(loop: asyncio.AbstractEventLoop):
     _main_loop = loop
 
 
-def get_main_event_loop() -> Optional[asyncio.AbstractEventLoop]:
+def get_main_event_loop() -> asyncio.AbstractEventLoop | None:
     return _main_loop
 
 
@@ -32,11 +31,11 @@ def publish_nudge_sync(
     nudge_type: str,
     title: str,
     message: str,
-    action_hint: Optional[str] = None,
+    action_hint: str | None = None,
     icon: str = "💡",
     mascot_state: str = "default",
-    action: Optional[str] = None,
-    patch: Optional[Dict[str, Any]] = None
+    action: str | None = None,
+    patch: dict[str, Any] | None = None
 ):
     """Thread-safe helper: schedule nudge publish onto running event loop."""
     import src.core.proactive as proactive
@@ -45,7 +44,7 @@ def publish_nudge_sync(
         print(f"[Proactive] Suppressed nudge '{title}' due to active Game Mode.")
         return
 
-    payload: Dict[str, Any] = {
+    payload: dict[str, Any] = {
         "type": nudge_type,
         "title": title,
         "message": message,
@@ -80,7 +79,7 @@ def push_day8_context_nudge(
     title: str,
     message: str,
     icon: str = "💡",
-    action: Optional[str] = None
+    action: str | None = None
 ) -> None:
     """Dispatches ambient context nudge (face, gesture, window, ambient audio) to UI."""
     import src.core.proactive as proactive
@@ -98,7 +97,7 @@ async def push_proactive_nudge(
     nudge_type: str,
     title: str,
     message: str,
-    actions: Optional[List[Any]] = None,
+    actions: list[Any] | None = None,
     icon: str = "💡"
 ) -> None:
     """Async wrapper for publishing proactive nudges."""
@@ -111,9 +110,9 @@ def dispatch_notification(
     message: str,
     priority: str = "medium",
     category: str = "general",
-    action_hint: Optional[str] = None,
+    action_hint: str | None = None,
     mascot_state: str = "default"
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Unified multi-channel proactive notification dispatcher (PL-28)."""
     import src.core.proactive as proactive
     icon_map = {

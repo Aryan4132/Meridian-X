@@ -4,10 +4,11 @@ Monitors process trees for crypto-miners, suspicious parent-child execution chai
 process injection patterns, and excessive file handle access.
 """
 
-import os
-import psutil
 import logging
-from typing import Dict, List, Any
+import os
+from typing import Any
+
+import psutil
 
 logger = logging.getLogger("meridian_behavior_monitor")
 
@@ -22,15 +23,15 @@ SYSTEM_WHITELIST = {
 RESTRICTED_PARENTS = {"winword.exe", "excel.exe", "powerpnt.exe", "chrome.exe", "msedge.exe", "firefox.exe", "acrobat.exe"}
 SUSPICIOUS_SHELLS = {"cmd.exe", "powershell.exe", "pwsh.exe", "wscript.exe", "cscript.exe", "mshta.exe", "bash", "sh"}
 
-def scan_process_behavior(auto_quarantine: bool = False) -> Dict[str, Any]:
+def scan_process_behavior(auto_quarantine: bool = False) -> dict[str, Any]:
     """
     Scans active processes for EDR-Lite threat indicators:
     1. Suspicious Parent-Child Process Chains (e.g., Office/Browser spawning PowerShell/CMD).
     2. Crypto-miner signatures (sustained CPU > 80% with > 4 worker threads in unverified binaries).
     3. High file handle access anomalies.
     """
-    flagged_threats: List[Dict[str, Any]] = []
-    quarantined_pids: List[int] = []
+    flagged_threats: list[dict[str, Any]] = []
+    quarantined_pids: list[int] = []
     current_pid = os.getpid()
 
     for proc in psutil.process_iter(['pid', 'name', 'ppid', 'cpu_percent', 'num_threads']):

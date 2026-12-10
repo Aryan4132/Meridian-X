@@ -1,7 +1,8 @@
+import logging
 import os
 import subprocess
-import logging
-from typing import Dict, List, Any
+from typing import Any
+
 
 class ExplainCodeEngine:
     """
@@ -12,7 +13,7 @@ class ExplainCodeEngine:
     def __init__(self, workspace_root: str):
         self.workspace_root = workspace_root
 
-    def explain_symbol_or_error(self, file_path: str, line_number: int = 1, code_snippet: str = "") -> Dict[str, Any]:
+    def explain_symbol_or_error(self, file_path: str, line_number: int = 1, code_snippet: str = "") -> dict[str, Any]:
         """Traces git history and style context for a function or error log."""
         full_path = os.path.join(self.workspace_root, file_path) if not os.path.isabs(file_path) else file_path
         git_history = []

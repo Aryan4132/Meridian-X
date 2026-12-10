@@ -3,20 +3,18 @@ meridian_backend/src/core/screen_sense.py — PL-03 Production Backend Module
 Real-Time Screen & Active Window Sense
 """
 
-import os
+import logging
 import sys
 import time
-import asyncio
-import logging
-from typing import Dict, Any, Optional
+from typing import Any
 
 logger = logging.getLogger("meridian_screen_sense")
 
-_VISION_CACHE: Dict[str, Dict[str, Any]] = {}
+_VISION_CACHE: dict[str, dict[str, Any]] = {}
 _CACHE_TTL_SECONDS = 300
 
 
-def get_active_window_metadata() -> Dict[str, Any]:
+def get_active_window_metadata() -> dict[str, Any]:
     """
     Cross-platform active window tracker returning metadata:
     { "title": str, "process": str, "pid": int, "path": str, "timestamp": float }
@@ -92,10 +90,10 @@ class ScreenSenseTracker:
         self.cache_ttl = cache_ttl
         self.last_window_key = ""
 
-    def get_window_key(self, meta: Dict[str, Any]) -> str:
+    def get_window_key(self, meta: dict[str, Any]) -> str:
         return f"{meta.get('process', '')}:{meta.get('title', '')}"
 
-    async def get_screen_sense(self, force_refresh: bool = False) -> Dict[str, Any]:
+    async def get_screen_sense(self, force_refresh: bool = False) -> dict[str, Any]:
         """
         Fetches active window metadata and performs multimodal vision scan
         if window switched or cache expired.
@@ -131,6 +129,6 @@ class ScreenSenseTracker:
 _global_tracker = ScreenSenseTracker()
 
 
-async def get_active_window_sense(force_refresh: bool = False) -> Dict[str, Any]:
+async def get_active_window_sense(force_refresh: bool = False) -> dict[str, Any]:
     """Helper to get current active window & screen sense."""
     return await _global_tracker.get_screen_sense(force_refresh=force_refresh)

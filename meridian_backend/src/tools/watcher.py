@@ -1,14 +1,18 @@
 import os
 import re
-from typing import List, Dict, Any, Optional
+
 from src.core.watcher import (
-    start_watching_log, stop_watching_log, list_log_watchers as core_list_log_watchers,
-    start_watching_folder, stop_watching_folder, list_folder_watchers
+    list_folder_watchers,
+    start_watching_folder,
+    start_watching_log,
+    stop_watching_folder,
+    stop_watching_log,
 )
+from src.core.watcher import list_log_watchers as core_list_log_watchers
 
 # --- Log Monitor Tools ---
 
-def watch_log(path: str, patterns: List[str], on_match_goal: str) -> str:
+def watch_log(path: str, patterns: list[str], on_match_goal: str) -> str:
     """Start real-time monitoring of a log file for specific error/exception string patterns."""
     return start_watching_log(path, patterns, on_match_goal)
 
@@ -28,7 +32,7 @@ def tail_log(path: str, n: int = 30) -> str:
     if not os.path.exists(path):
         return f"Error: Log file '{path}' does not exist."
     try:
-        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+        with open(path, encoding="utf-8", errors="ignore") as f:
             lines = f.readlines()
         tail = lines[-n:]
         return "".join(tail)
@@ -42,7 +46,7 @@ def search_log(path: str, pattern: str, limit: int = 50) -> str:
     try:
         matches = []
         rx = re.compile(pattern, re.IGNORECASE)
-        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+        with open(path, encoding="utf-8", errors="ignore") as f:
             for idx, line in enumerate(f, 1):
                 if rx.search(line):
                     matches.append(f"Line {idx}: {line.strip()}")
@@ -61,7 +65,7 @@ def log_stats(path: str) -> str:
     try:
         counts = {"ERROR": 0, "WARNING": 0, "INFO": 0, "DEBUG": 0, "CRITICAL": 0, "EXCEPTION": 0}
         total = 0
-        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+        with open(path, encoding="utf-8", errors="ignore") as f:
             for line in f:
                 total += 1
                 upper = line.upper()
@@ -84,7 +88,7 @@ def log_stats(path: str) -> str:
 
 # --- Folder Watcher Tools ---
 
-def watch_folder(path: str, on_create_goal: Optional[str] = None, on_modify_goal: Optional[str] = None) -> str:
+def watch_folder(path: str, on_create_goal: str | None = None, on_modify_goal: str | None = None) -> str:
     """Monitor a folder. Runs autonomous goals when files are created or modified inside it."""
     return start_watching_folder(path, on_create_goal, on_modify_goal)
 

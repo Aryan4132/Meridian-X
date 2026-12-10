@@ -4,18 +4,17 @@ Split from ``src.core.p2p`` (Phase 2 god-file refactor). Pure move —
 zero behavior changes. ``p2p.py`` re-exports every symbol so existing
 imports keep working.
 """
-import logging
-
 import hmac
+import logging
 import os
 import socket
 import time
-from typing import Any, Dict
+from typing import Any
 
 from src.core.p2p_crypto import _bootstrap_p2p_token
 
 
-def get_manual_pairing_info() -> Dict[str, Any]:
+def get_manual_pairing_info() -> dict[str, Any]:
     """ECO-01: Returns manual pairing connection details for the Meridian
     Mobile companion app (host/port only — the secret is never exposed here;
     it is entered manually and verified via verify_mobile_pairing_secret)."""

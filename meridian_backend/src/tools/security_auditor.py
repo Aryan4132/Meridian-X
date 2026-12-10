@@ -1,10 +1,12 @@
 import logging
+import os
+import re
 import socket
 import subprocess
-import re
-import os
-from typing import List, Dict, Any
+from typing import Any
+
 from src.core.history_manager import find_workspace_root
+
 
 def get_all_interfaces_listening_ports() -> set:
     """Run netstat to find which ports are listening on all interfaces (0.0.0.0 or [::])."""
@@ -29,7 +31,7 @@ def get_all_interfaces_listening_ports() -> set:
         print("[Security Auditor] Netstat analysis failed:", e)
     return ports
 
-def run_port_scan() -> List[Dict[str, Any]]:
+def run_port_scan() -> list[dict[str, Any]]:
     """Scan local ports and list active services, flagging external bindings."""
     # Ports to scan: standard network ports + common development local servers
     ports_to_scan = list(range(1, 1025)) + [3000, 4132, 5000, 5173, 8000, 8080, 27017, 11434]
@@ -68,7 +70,7 @@ def run_port_scan() -> List[Dict[str, Any]]:
             
     return open_ports
 
-def run_credential_leak_check() -> List[Dict[str, Any]]:
+def run_credential_leak_check() -> list[dict[str, Any]]:
     """Scan the workspace source files for potential hardcoded API keys or credentials."""
     root = find_workspace_root()
     leaks = []
@@ -93,7 +95,7 @@ def run_credential_leak_check() -> List[Dict[str, Any]]:
             relative_path = os.path.relpath(filepath, root)
             
             try:
-                with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
+                with open(filepath, encoding="utf-8", errors="ignore") as f:
                     for line_num, line in enumerate(f, 1):
                         for name, pat in patterns.items():
                             match = pat.search(line)

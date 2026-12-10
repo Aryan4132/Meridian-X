@@ -4,11 +4,11 @@ Centralized structured logger for Meridian-X backend.
 Provides consistent formatting, level management, and optional JSON output.
 """
 
-import os
-import sys
 import json
 import logging
-from typing import Optional, Dict, Any
+import os
+import sys
+from typing import Any
 
 _LOG_FORMAT = "[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s"
 _DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
@@ -58,7 +58,7 @@ def get_logger(name: str = "meridian") -> logging.Logger:
     return logger
 
 
-def log_event(logger: logging.Logger, event_name: str, payload: Optional[Dict[str, Any]] = None, level: int = logging.INFO) -> None:
+def log_event(logger: logging.Logger, event_name: str, payload: dict[str, Any] | None = None, level: int = logging.INFO) -> None:
     """Helper to log structured events cleanly."""
     data = payload or {}
     logger.log(level, f"EVENT [{event_name}]: {json.dumps(data, ensure_ascii=False)}")

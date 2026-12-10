@@ -1,5 +1,6 @@
 import logging
-from typing import Callable, List, Optional
+from collections.abc import Callable
+
 from fastapi import Request, Response, status
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -67,7 +68,7 @@ class TrustedOriginMiddleware(BaseHTTPMiddleware):
     Validates Origin/Referer headers on state-mutating requests (POST/PUT/DELETE/PATCH).
     Mitigates CSRF and unauthorized cross-origin requests from non-browser clients (SEC-06).
     """
-    def __init__(self, app, allowed_origins: Optional[set] = None):
+    def __init__(self, app, allowed_origins: set | None = None):
         super().__init__(app)
         self.allowed_origins = allowed_origins or DEFAULT_ALLOWED_ORIGINS
 

@@ -1,9 +1,10 @@
-import os
-import sys
-import subprocess
-import tempfile
 import logging
-from typing import Dict, List, Any, Optional
+import os
+import subprocess
+import sys
+import tempfile
+from typing import Any
+
 
 class SelfEvolvingToolingManager:
     """
@@ -14,16 +15,16 @@ class SelfEvolvingToolingManager:
     def __init__(self, tools_dir: str):
         self.tools_dir = tools_dir
         os.makedirs(self.tools_dir, exist_ok=True)
-        self.pending_sandboxes: Dict[str, Dict[str, Any]] = {}
-        self.tool_call_history: List[str] = []
+        self.pending_sandboxes: dict[str, dict[str, Any]] = {}
+        self.tool_call_history: list[str] = []
 
-    def record_tool_call(self, tool_name: str, args: Optional[Dict[str, Any]] = None) -> None:
+    def record_tool_call(self, tool_name: str, args: dict[str, Any] | None = None) -> None:
         """Records an invoked tool to identify recurring multi-tool workflows."""
         self.tool_call_history.append(tool_name)
         if len(self.tool_call_history) > 100:
             self.tool_call_history = self.tool_call_history[-100:]
 
-    def detect_sequence_opportunity(self, min_occurrences: int = 3, window_size: int = 2) -> Optional[Dict[str, Any]]:
+    def detect_sequence_opportunity(self, min_occurrences: int = 3, window_size: int = 2) -> dict[str, Any] | None:
         """Scans tool history for repeating sequences suitable for macro synthesis."""
         if len(self.tool_call_history) < window_size * min_occurrences:
             return None
@@ -46,7 +47,7 @@ class SelfEvolvingToolingManager:
                 }
         return None
 
-    def prepare_tool_script(self, tool_name: str, code: str, description: str) -> Dict[str, Any]:
+    def prepare_tool_script(self, tool_name: str, code: str, description: str) -> dict[str, Any]:
         """Prepares a proposed tool script and generates a sandbox ticket requiring user approval."""
         sandbox_id = f"sandbox-{tool_name}-{os.urandom(4).hex()}"
         ticket = {
@@ -78,7 +79,7 @@ class SelfEvolvingToolingManager:
         except Exception as e:
             return False, f"AST verification failed: {e}"
 
-    def execute_in_sandbox(self, sandbox_id: str, approved_by_user: bool = False) -> Dict[str, Any]:
+    def execute_in_sandbox(self, sandbox_id: str, approved_by_user: bool = False) -> dict[str, Any]:
         """Executes the tool script inside an isolated subprocess sandbox upon user approval."""
         if sandbox_id not in self.pending_sandboxes:
             return {"success": False, "error": f"Sandbox ID '{sandbox_id}' not found."}
@@ -135,7 +136,7 @@ class SelfEvolvingToolingManager:
                 except Exception:
                     logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
-    def register_permanent_tool(self, sandbox_id: str) -> Dict[str, Any]:
+    def register_permanent_tool(self, sandbox_id: str) -> dict[str, Any]:
         """Promotes a tested tool from sandbox into permanent workspace tools directory."""
         if sandbox_id not in self.pending_sandboxes:
             return {"success": False, "error": "Invalid sandbox ID."}

@@ -3,10 +3,9 @@ meridian_backend/src/core/sos_protocol.py — CALL-04 Production Backend Module
 Emergency SOS Voice Protocol & Location Broadcast
 """
 
-import time
 import logging
-from typing import Dict, Any, List, Optional
-from database import get_user_preference, save_user_preference
+import time
+from typing import Any
 
 logger = logging.getLogger("meridian_sos_protocol")
 
@@ -19,7 +18,7 @@ class EmergencySOSProtocol:
     def __init__(self):
         self.last_sos_trigger = 0.0
 
-    def trigger_sos(self, trigger_phrase: str = "emergency help", contacts: Optional[List[str]] = None) -> Dict[str, Any]:
+    def trigger_sos(self, trigger_phrase: str = "emergency help", contacts: list[str] | None = None) -> dict[str, Any]:
         """
         Triggers emergency SOS protocol:
         1. Resolves current live GPS / IP location.
@@ -61,7 +60,7 @@ class EmergencySOSProtocol:
 
         for contact in target_contacts:
             try:
-                from src.tools.communication import send_whatsapp_message, send_notification
+                from src.tools.communication import send_notification, send_whatsapp_message
                 send_whatsapp_message(recipient=contact, message=message_body)
                 send_notification(title="🚨 EMERGENCY SOS TRIGGERED", message=message_body)
                 alerts_sent.append({"contact": contact, "channel": "whatsapp_sms", "status": "sent"})
@@ -94,6 +93,6 @@ class EmergencySOSProtocol:
 _global_sos_protocol = EmergencySOSProtocol()
 
 
-def trigger_emergency_sos(phrase: str = "help emergency", contacts: Optional[List[str]] = None) -> Dict[str, Any]:
+def trigger_emergency_sos(phrase: str = "help emergency", contacts: list[str] | None = None) -> dict[str, Any]:
     """Global helper to trigger emergency SOS protocol."""
     return _global_sos_protocol.trigger_sos(trigger_phrase=phrase, contacts=contacts)

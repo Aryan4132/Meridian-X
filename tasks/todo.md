@@ -178,3 +178,84 @@
 - [x] Task 40.7: Comprehensive Sprint 40 Verification Gate
   - Acceptance: All pytest suites pass 100%, frontend compiles with 0 errors.
   - Verify: `pytest meridian_backend/tests/test_sprint40.py`, `npm --prefix meridian_frontend run build`.
+
+---
+
+## Active - Security, Network & Repo Hygiene Hardening
+
+- [x] Task H1: Profile Secret Encryption, Redaction & `.env` Leak Fix
+  - Acceptance:
+    - `src/db/profile.py` encrypts `*_key`, `mongodb_uri`, `custom_llm_api_key`, tokens, passwords.
+    - `src/api/deps.py` exports single `ENV_KEY_MAP` and `SECRET_PROFILE_KEYS`; `sync_model_settings` never writes secrets to `.env`.
+    - `src/api/profile.py` masks secret values in `GET /api/profile/all` and `GET /api/profile/get`, ignores masked sentinel values on `POST /api/profile/save`, and never writes secrets to `.env`.
+    - `src/api/system.py` redacts `MONGODB_URI` in `/api/system/diagnostics`.
+    - `meridian_frontend/src/views/Settings.tsx` and `SetupWizard.tsx` do not store raw secrets in `localStorage` and preserve existing secrets when masked.
+  - Files: `meridian_backend/src/db/profile.py`, `meridian_backend/src/api/deps.py`, `meridian_backend/src/api/profile.py`, `meridian_backend/src/api/system.py`, `meridian_frontend/src/views/Settings.tsx`, `meridian_frontend/src/startup/SetupWizard.tsx`
+
+- [x] Task H2: Loopback Defaults, Bridge CORS & Keystore Hardening
+  - Acceptance:
+    - `main.py` defaults bind host to `127.0.0.1` (`MERIDIAN_BIND_HOST` override).
+    - `meridian_backend/mobile_bridge_service.py` defaults bind host to `127.0.0.1` and replaces `allow_origins=["*"]` with explicit local origins (`MERIDIAN_BRIDGE_CORS_ORIGINS` override).
+    - `build_mobile.py` removes hardcoded `meridian123` password, reading env vars or prompting/generating randomly.
+  - Files: `main.py`, `meridian_backend/mobile_bridge_service.py`, `build_mobile.py`
+
+- [x] Task H3: Safe Port Ownership Check in `ensure_port_available`
+  - Acceptance:
+    - `ensure_port_available()` in `src/api/deps.py` inspects owning process command/name before terminating, only killing Meridian listeners (or when `MERIDIAN_AUTO_KILL_PORT=1`).
+  - Files: `meridian_backend/src/api/deps.py`
+
+- [x] Task H4: Repo Hygiene, Portable Paths & SemVer Cleanup
+  - Acceptance:
+    - Remove `meridian_email_identity.md`, `setup_db.py`, `generated_repos/attention_is_all_you_need__transformer_/`, and duplicate `docs/notes/context.md`.
+    - Replace hardcoded local user paths in `meridian_backend/api.spec`, `PROJECT_CONTEXT.md`, `meridian_extension/README.md`, and `docs/MARKETING_PLAYBOOK.md`.
+    - Fix `CHANGELOG.md` SemVer ordering (`v1.0.0` below `v0.1.8`).
+  - Files: `meridian_backend/api.spec`, `PROJECT_CONTEXT.md`, `meridian_extension/README.md`, `docs/MARKETING_PLAYBOOK.md`, `CHANGELOG.md`
+
+- [x] Task H5: TDD Tests & Full Verification Gate
+  - Acceptance:
+    - Add unit tests in `meridian_backend/tests/test_security_hygiene_fixes.py` covering profile masking/secret preservation, no `.env` secret writes, loopback defaults, bridge CORS, `ensure_port_available` safety, and `api.spec` portable paths.
+    - Run pytest on new + related security tests, plus `npx --prefix meridian_frontend tsc --noEmit` and `npm --prefix meridian_frontend run build`.
+
+
+---
+
+## Active - Codebase Consolidation, Clutter Removal & Frontend Chunk Split
+
+- [x] Task C1: Remove empty/stale workspace clutter (`src/`, `agent/`, `meridian_backend/meridian_backend/`, `dummy_test_data_dir/`, `test_logging_dir/`, `temp_tools/`, `test_database_dir/`, `test_tools_dir/`, `docs/MARKETING_PLAYBOOK.md`).
+- [x] Task C2: Deduplicate `normalize_ollama_host` & `is_local_loopback_host` into `src/core/config.py`; fix `workspace_orchestrator.py` `shell=False` and `p2p.py` loopback default.
+- [x] Task C3: Extract `MascotCharacter.tsx` so `Mascot.tsx` splits into its own lazy Vite chunk cleanly.
+- [x] Task C4: Prune `car_logbook.py`, `family_board.py`, `expense_pool.py`, `parental_controls.py` from `src/tools/`, `registry.py`, and `test_timeline_completion.py`.
+- [x] Task C5: Clean ruff lint issues on modified files and run full verification gate (pytest + ruff + frontend build).
+
+
+---
+
+## Active - Runtime Bug Fixes, Lint Modernization, Bloat Pruning & Monolith Split
+
+- [x] Task E1: Fix `F821` (`logging_config.py`, `ollama_manager.py`, `recording.py`), `F601` (`registry.py`), `B006` (`audit_logger.py`), `B023` (`documents.py`, `telegram_bridge.py`).
+- [x] Task E2: Run targeted `ruff check --fix` across non-facade backend files (`src/`).
+- [x] Task E3: Prune `habit_tracker.py`, `photo_organizer.py`, `day_planner.py` from `src/tools/`, `registry.py`, and `test_timeline_completion.py`.
+- [x] Task E4: Split `Timeline.tsx` (extract `TimelineMarkdown.tsx` & `TimelineWidgets.tsx`) and `web_browser.py` (extract `web_browser_dom.py`).
+- [x] Task E5: Add regression tests in `test_security_hygiene_fixes.py` and run full verification gate (pytest, ruff, tsc, vite build).
+
+
+---
+
+## Active - AI Agent Loop, Retrieval, Memory & Eval Improvements
+
+- [x] Task AI-1: Write failing TDD + eval tests in `meridian_backend/tests/test_ai_improvements.py` and `meridian_backend/tests/test_agent_eval.py`.
+- [x] Task AI-2: Fix `loop.py` and `loop_planning.py` (turn-1 self-question gate, smarter `detect_complex_prompt`, word-boundary `route_model_by_complexity`, single `preheat_tool` per call, `session_ev` mid-stream interrupt, `estimate_token_count` budget).
+- [x] Task AI-3: Trim `CORE_TOOLS_LIST` + add cloud `stop` tokens + native schema helpers in `loop_stream.py`; upgrade `tool_indexer.py` with IDF + `record_tool_outcome` wired from `loop_dispatcher.py`.
+- [x] Task AI-4: Add `should_bypass_semantic_cache` in `src/db/cache.py` + `loop.py`, and non-destructive `summarized = 1` distillation in `src/db/connection.py` + `loop_planning.py` + `loop.py`.
+- [x] Task AI-5: Implement `src/core/agent_eval.py` benchmark runner and run full verification gate (pytest + ruff + frontend build).
+
+
+---
+
+## Active - Final CI, Batch Script, MCTS Gate & Settings Cleanup
+
+- [x] Task P1: Enforce `F821,F601,B023,B006` hard gate in `.github/workflows/verify.yml`.
+- [x] Task P2: Remove blind port `8765` / port-based kill from `restart_backend.bat`.
+- [x] Task P3: Gate `score_candidate_branch` behind `MERIDIAN_MCTS_SCORING=1` in `src/core/loop_dispatcher.py`.
+- [x] Task P4: Extract `profileSync.ts` helper for `Settings.tsx` and `SetupWizard.tsx`.
+- [x] Task P5: Run final ruff, pytest (including `test_research_optimization.py`), and frontend build gates.

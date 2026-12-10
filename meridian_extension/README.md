@@ -14,7 +14,7 @@ Connect your daily Google Chrome browser directly to Meridian-X local AI without
 3. In the top right corner, toggle **Developer mode** to ON.
 4. In the top left corner, click **Load unpacked**.
 5. Select this directory:
-   `c:\Users\aryan\OneDrive\Dokumen\Mini_Project\Meridian-X\meridian_extension`
+   `<repo-root>\meridian_extension`
 6. Pin the **Meridian-X AI Bridge** icon to your toolbar.
 7. The badge will show **ON** (green) whenever your Meridian-X backend is running.
 

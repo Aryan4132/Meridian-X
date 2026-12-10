@@ -1,13 +1,12 @@
 """
 confirmations.py — Human-in-the-loop approval gates and safety confirmations for agent tool executions.
 """
-import logging
-
-import os
 import asyncio
-from typing import Dict, Any, Tuple, Optional
+import logging
+import os
+from typing import Any
 
-active_confirmations: Dict[str, Any] = {}
+active_confirmations: dict[str, Any] = {}
 _confirmations_lock: asyncio.Lock = asyncio.Lock()
 
 
@@ -70,7 +69,7 @@ def _is_safe_shell_command(cmd: str) -> bool:
     return False
 
 
-def _lookup_tier(tool_name: str) -> Optional[int]:
+def _lookup_tier(tool_name: str) -> int | None:
     try:
         from src.tools.registry import TOOL_REGISTRY
         meta = TOOL_REGISTRY.get(tool_name)
@@ -81,11 +80,11 @@ def _lookup_tier(tool_name: str) -> Optional[int]:
 
 def check_approval_gate(
     tool_name: str,
-    kwargs: Optional[Dict[str, Any]] = None,
+    kwargs: dict[str, Any] | None = None,
     *,
-    tier: Optional[int] = None,
+    tier: int | None = None,
     **extra: Any,
-) -> Tuple[bool, str]:
+) -> tuple[bool, str]:
     """Decide whether a tool call needs a human "yes" before it runs (PL-12).
 
     Only the user can relax this gate: Unrestricted PC mode (security guard

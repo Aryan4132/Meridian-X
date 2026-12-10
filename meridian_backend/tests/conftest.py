@@ -26,7 +26,13 @@ if sys.platform.startswith("linux"):
 
 @pytest.fixture(autouse=True)
 def _ci_isolate_event_loop_and_state():
+    orig_data_dir = os.environ.get("MERIDIAN_DATA_DIR")
     yield
+    if orig_data_dir is not None and os.environ.get("MERIDIAN_DATA_DIR") != orig_data_dir:
+        os.environ["MERIDIAN_DATA_DIR"] = orig_data_dir
+        if "src.core.config" in sys.modules:
+            import importlib
+            importlib.reload(sys.modules["src.core.config"])
     # Reset airgap / local_only_mode so test_day9 doesn't pollute subsequent tests
     try:
         from src.core.mode import set_local_only_mode
@@ -58,6 +64,9 @@ if not os.environ.get("MERIDIAN_DATA_DIR"):
     _tmp_data_dir = os.path.join(tempfile.gettempdir(), "meridian-test-data")
     os.makedirs(_tmp_data_dir, exist_ok=True)
     os.environ["MERIDIAN_DATA_DIR"] = _tmp_data_dir
+
+os.environ.setdefault("COGNITIVE_GRAPH_DB_PATH", os.path.join(os.environ["MERIDIAN_DATA_DIR"], "cognitive_graph.db"))
+os.environ.setdefault("MERIDIAN_BACKUP_DIR", os.path.join(os.environ["MERIDIAN_DATA_DIR"], "meridian_snapshots"))
 
 # Keep unit tests hermetic: never auto-launch heavyweight daemons during tests.
 os.environ.setdefault("DISABLE_AUTH", "false")

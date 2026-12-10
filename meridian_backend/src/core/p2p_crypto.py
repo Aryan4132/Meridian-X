@@ -4,9 +4,8 @@ Split from ``src.core.p2p`` (Phase 2 god-file refactor). Pure move —
 zero behavior changes. ``p2p.py`` re-exports every symbol so existing
 imports (``from src.core.p2p import ...``) keep working.
 """
-import logging
-
 import hashlib
+import logging
 import os
 import socket
 
@@ -16,6 +15,7 @@ def _encrypt_payload(data_str: str, token: str) -> bytes:
         return data_str.encode('utf-8')
     import base64
     import hashlib
+
     from cryptography.fernet import Fernet
     h = hashlib.sha256(token.encode('utf-8')).digest()
     key = base64.urlsafe_b64encode(h)
@@ -43,7 +43,7 @@ def _bootstrap_p2p_token() -> str:
 
     if os.path.exists(env_path):
         try:
-            with open(env_path, "r", encoding="utf-8") as f:
+            with open(env_path, encoding="utf-8") as f:
                 for line in f:
                     if line.startswith("P2P_SECRET_TOKEN="):
                         token = line.split("=", 1)[1].strip()
@@ -94,7 +94,7 @@ def authenticate_p2p_peer_challenge(peer_ip: str, peer_port: int, shared_secret:
         sock = socket.create_connection((peer_ip, peer_port), timeout=timeout)
         sock.settimeout(timeout)
 
-        sock.sendall(f"MERIDIAN_CHALLENGE:{nonce}".encode("utf-8"))
+        sock.sendall(f"MERIDIAN_CHALLENGE:{nonce}".encode())
 
         chunks = []
         while True:
@@ -144,6 +144,7 @@ def _decrypt_payload(data_bytes: bytes, token: str) -> str:
         return data_bytes.decode('utf-8')
     import base64
     import hashlib
+
     from cryptography.fernet import Fernet
     h = hashlib.sha256(token.encode('utf-8')).digest()
     key = base64.urlsafe_b64encode(h)

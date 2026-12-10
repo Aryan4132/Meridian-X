@@ -1,7 +1,8 @@
+import logging
 import os
 import subprocess
-import logging
-from typing import Dict, List, Any
+from typing import Any
+
 
 class CommitWhisperer:
     """
@@ -12,7 +13,7 @@ class CommitWhisperer:
     def __init__(self, workspace_root: str):
         self.workspace_root = workspace_root
 
-    def inspect_staged_commit(self) -> Dict[str, Any]:
+    def inspect_staged_commit(self) -> dict[str, Any]:
         """Inspects git status & staged changes prior to commit."""
         staged_files = []
         has_public_api_change = False

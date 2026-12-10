@@ -3,11 +3,10 @@ browser_agent.py — Autonomous Playwright Web Browser Agent (BK-12)
 Provides real web page interaction, form navigation, element clicking, and DOM extraction via Playwright.
 """
 
-import os
 import json
-import time
 import logging
-from typing import Dict, Any, Optional, List
+import time
+from typing import Any
 
 logger = logging.getLogger("meridian.browser")
 
@@ -22,8 +21,8 @@ class AutonomousWebBrowser:
 
     def __init__(self, headless: bool = True):
         self.headless = headless
-        self.active_url: Optional[str] = None
-        self.history: List[str] = []
+        self.active_url: str | None = None
+        self.history: list[str] = []
         self._playwright = None
         self._browser = None
         self._page = None
@@ -45,7 +44,7 @@ class AutonomousWebBrowser:
         if not self._page or self._page.is_closed() is True:
             self._page = self._browser.new_page(viewport={"width": 1280, "height": 800})
 
-    def navigate(self, url: str) -> Dict[str, Any]:
+    def navigate(self, url: str) -> dict[str, Any]:
         """Navigates browser to target URL and extracts page title & text summary."""
         if not url.startswith("http://") and not url.startswith("https://"):
             url = f"https://{url}"
@@ -77,7 +76,7 @@ class AutonomousWebBrowser:
                 "timestamp": time.time()
             }
 
-    def click_element(self, selector: str) -> Dict[str, Any]:
+    def click_element(self, selector: str) -> dict[str, Any]:
         """Clicks an element by CSS selector, text content, or button text."""
         if not self._page or self._page.is_closed() is True:
             return {"status": "failed", "error": "No active browser page. Call navigate first."}
@@ -122,7 +121,7 @@ class AutonomousWebBrowser:
                 "error": f"Could not find or click element matching '{selector}'. Last error: {last_err}"
             }
 
-    def type_text(self, selector: str, text: str) -> Dict[str, Any]:
+    def type_text(self, selector: str, text: str) -> dict[str, Any]:
         """Fills input field identified by selector, placeholder, or name with text."""
         if not self._page or self._page.is_closed() is True:
             return {"status": "failed", "error": "No active browser page. Call navigate first."}

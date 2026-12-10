@@ -1,7 +1,8 @@
 import time
+from typing import Any
+
 import httpx
-import logging
-from typing import Dict, List, Any, Optional
+
 
 class ExperimentRunner:
     """
@@ -16,11 +17,11 @@ class ExperimentRunner:
         self,
         endpoint: str,
         method: str = "GET",
-        headers: Optional[Dict[str, str]] = None,
-        payload: Optional[Dict[str, Any]] = None,
+        headers: dict[str, str] | None = None,
+        payload: dict[str, Any] | None = None,
         expected_status: int = 200,
-        expected_schema_keys: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        expected_schema_keys: list[str] | None = None
+    ) -> dict[str, Any]:
         """Runs isolated API experiment without mutating git workspace state."""
         url = f"{self.default_base_url}{endpoint}" if endpoint.startswith("/") else endpoint
         req_headers = headers or {}

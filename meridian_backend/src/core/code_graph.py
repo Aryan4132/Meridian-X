@@ -1,14 +1,13 @@
 import logging
 import os
-import re
-from typing import Optional, List, Dict, Any
+
 
 def get_file_syntax_status(file_path: str) -> str:
     """Checks if a python file compiles successfully or has syntax errors."""
     ext = os.path.splitext(file_path)[1].lower()
     if ext == ".py":
         try:
-            with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+            with open(file_path, encoding="utf-8", errors="ignore") as f:
                 content = f.read()
             compile(content, file_path, "exec")
             return "success"
@@ -19,7 +18,7 @@ def get_file_syntax_status(file_path: str) -> str:
     # For other files, default to success for simplicity
     return "success"
 
-def get_codebase_graph_json(workspace_dir: Optional[str] = None) -> dict:
+def get_codebase_graph_json(workspace_dir: str | None = None) -> dict:
     """Scans the codebase, checks syntax errors, compiles dependencies, and outputs nodes and links."""
     from src.core.history_manager import find_workspace_root
     if workspace_dir is None:
@@ -90,7 +89,7 @@ def parse_python_ast(file_path: str) -> dict:
     calls = []
 
     try:
-        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+        with open(file_path, encoding="utf-8", errors="ignore") as f:
             code = f.read()
 
         tree = ast.parse(code, filename=file_path)
@@ -143,7 +142,7 @@ def parse_python_ast(file_path: str) -> dict:
     return {"symbols": symbols, "calls": calls}
 
 
-def search_codebase_symbols(query: str, workspace_dir: Optional[str] = None) -> list:
+def search_codebase_symbols(query: str, workspace_dir: str | None = None) -> list:
     """Searches AST symbols across Python files in workspace_dir."""
     from src.core.history_manager import find_workspace_root
     if workspace_dir is None:
@@ -169,7 +168,7 @@ def search_codebase_symbols(query: str, workspace_dir: Optional[str] = None) -> 
     return results
 
 
-def trace_symbol_callers(symbol_name: str, workspace_dir: Optional[str] = None) -> list:
+def trace_symbol_callers(symbol_name: str, workspace_dir: str | None = None) -> list:
     """Traces callers referencing symbol_name in Python files across workspace."""
     from src.core.history_manager import find_workspace_root
     if workspace_dir is None:
@@ -197,7 +196,7 @@ def trace_symbol_callers(symbol_name: str, workspace_dir: Optional[str] = None) 
     return callers
 
 
-def trace_symbol_callees(symbol_name: str, workspace_dir: Optional[str] = None) -> list:
+def trace_symbol_callees(symbol_name: str, workspace_dir: str | None = None) -> list:
     """Traces symbols called inside a target function/method or class."""
     from src.core.history_manager import find_workspace_root
     if workspace_dir is None:
@@ -221,7 +220,7 @@ def trace_symbol_callees(symbol_name: str, workspace_dir: Optional[str] = None) 
     return callees
 
 
-def analyze_change_impact(target_symbol_or_file: str, workspace_dir: Optional[str] = None) -> dict:
+def analyze_change_impact(target_symbol_or_file: str, workspace_dir: str | None = None) -> dict:
     """Analyzes impact of modifying target_symbol_or_file, listing affected symbols and dependent files."""
     from src.core.history_manager import find_workspace_root
     if workspace_dir is None:

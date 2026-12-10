@@ -4,9 +4,8 @@ Pre-processes user prompt strings and tool outputs through a signature & heurist
 to detect and neutralize jailbreak attempts, system override directives, and hidden payloads.
 """
 
-import re
 import logging
-from typing import Tuple, List, Dict, Any
+import re
 
 logger = logging.getLogger("meridian_prompt_injection")
 
@@ -24,7 +23,7 @@ INJECTION_PATTERNS = [
 ]
 
 
-def detect_prompt_injection(prompt: str) -> Tuple[bool, List[str]]:
+def detect_prompt_injection(prompt: str) -> tuple[bool, list[str]]:
     """
     Scans prompt string for prompt injection / jailbreak signatures.
     Returns (is_detected, list_of_matched_categories).
@@ -41,7 +40,7 @@ def detect_prompt_injection(prompt: str) -> Tuple[bool, List[str]]:
     return is_detected, detected_categories
 
 
-def sanitize_prompt(prompt: str) -> Tuple[str, bool, List[str]]:
+def sanitize_prompt(prompt: str) -> tuple[str, bool, list[str]]:
     """
     Sanitizes prompt string by stripping zero-width unicode characters
     and returning (cleaned_prompt, was_injection_detected, categories).

@@ -4,10 +4,9 @@ Auto-captures workspace screen snapshots, extracts text via OCR,
 and indexes visual content into vector memory for visual recall.
 """
 
-import os
 import json
+import os
 from datetime import datetime
-from typing import Dict, Any, List
 
 SNAPSHOTS_DIR = os.path.join(os.environ.get("MERIDIAN_DATA_DIR") or os.path.join(os.path.dirname(os.path.dirname(__file__)), "data"), "screenshot_memory")
 
@@ -46,7 +45,7 @@ def query_screenshot_memory(search_term: str) -> str:
     for f_name in os.listdir(SNAPSHOTS_DIR):
         if f_name.endswith(".json"):
             try:
-                with open(os.path.join(SNAPSHOTS_DIR, f_name), "r", encoding="utf-8") as f:
+                with open(os.path.join(SNAPSHOTS_DIR, f_name), encoding="utf-8") as f:
                     data = json.load(f)
                     if term_lower in data["ocr_text"].lower() or term_lower in data["app_context"].lower():
                         matches.append(f"- [{data['timestamp']}] {data['app_context']}: {data['ocr_text'][:80]}...")

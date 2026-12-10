@@ -8,7 +8,7 @@ import json
 import logging
 import time
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 logger = logging.getLogger("meridian.browser_extension_hub")
 
@@ -39,7 +39,7 @@ class ExtensionConnectionManager:
     def record_activity(self) -> None:
         self.last_seen = time.time()
 
-    async def send_rpc(self, action: str, params: Optional[dict[str, Any]] = None, timeout: float = 12.0) -> dict[str, Any]:
+    async def send_rpc(self, action: str, params: dict[str, Any] | None = None, timeout: float = 12.0) -> dict[str, Any]:
         """Send an RPC request to the connected Chrome extension and wait for correlation response."""
         if not self.active_sockets:
             return {"success": False, "error": "Chrome extension is not currently connected to Meridian"}

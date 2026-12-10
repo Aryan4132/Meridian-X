@@ -3,15 +3,16 @@ system_defense.py — Self-Healing System Defense & Thermal Governor (JARVIS-07)
 Monitors CPU/RAM load, purges stale caches, isolates threat ports, and enforces thermal throttling.
 """
 
-import os
 import gc
-import psutil
 import logging
-from typing import Dict, Any, List
+import os
+from typing import Any
+
+import psutil
 
 logger = logging.getLogger("meridian_system_defense")
 
-def get_system_health_status() -> Dict[str, Any]:
+def get_system_health_status() -> dict[str, Any]:
     """Retrieves real-time CPU, RAM, disk usage, and temperature metrics."""
     cpu_pct = psutil.cpu_percent(interval=0.1)
     ram = psutil.virtual_memory()
@@ -26,7 +27,7 @@ def get_system_health_status() -> Dict[str, Any]:
         "is_healthy": cpu_pct < 90.0 and ram.percent < 90.0
     }
 
-def purge_system_caches() -> Dict[str, Any]:
+def purge_system_caches() -> dict[str, Any]:
     """Triggers emergency memory GC and cache cleanup."""
     collected = gc.collect()
     status = get_system_health_status()
@@ -37,7 +38,7 @@ def purge_system_caches() -> Dict[str, Any]:
         "message": f"Memory cache purged ({collected} objects freed)."
     }
 
-def isolate_rogue_processes(max_cpu_pct: float = 95.0) -> List[int]:
+def isolate_rogue_processes(max_cpu_pct: float = 95.0) -> list[int]:
     """Detects and flags unhandled rogue background processes exceeding resource limits."""
     terminated_pids = []
     current_pid = os.getpid()
@@ -62,12 +63,12 @@ def isolate_rogue_processes(max_cpu_pct: float = 95.0) -> List[int]:
     return terminated_pids
 
 
-def trigger_defense_lockdown(pin: str = "1234") -> Dict[str, Any]:
+def trigger_defense_lockdown(pin: str = "1234") -> dict[str, Any]:
     """Helper to trigger SEC-34 Emergency Lockdown mode."""
     from src.core.emergency_lockdown import trigger_emergency_lockdown
     return trigger_emergency_lockdown(pin=pin)
 
-def run_edr_process_scan(auto_quarantine: bool = False) -> Dict[str, Any]:
+def run_edr_process_scan(auto_quarantine: bool = False) -> dict[str, Any]:
     """Helper to run SEC-37 EDR-Lite process behavior scan."""
     from src.core.behavior_monitor import scan_process_behavior
     return scan_process_behavior(auto_quarantine=auto_quarantine)

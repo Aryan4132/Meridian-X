@@ -1,21 +1,20 @@
-import os
-import sys
 import asyncio
 import logging
-import shutil
-import subprocess
-from typing import Dict, Any, List, Optional
-from pydantic import BaseModel, Field
+import os
+import sys
+from typing import Any
+
+from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 
 class FormatCodeRequest(BaseModel):
-    file_path: Optional[str] = None
+    file_path: str | None = None
     formatter: str = "auto" # auto, black, ruff, prettier
 
 class RunTestsRequest(BaseModel):
     test_target: str = "all"
-    grep_filter: Optional[str] = None
+    grep_filter: str | None = None
     coverage: bool = False
 
 class BuildProjectRequest(BaseModel):
@@ -25,10 +24,10 @@ class BuildProjectRequest(BaseModel):
 class DevAutomationEngine:
     """Provides safe async desktop automation runners for common developer tasks."""
 
-    def __init__(self, workspace_root: Optional[str] = None):
+    def __init__(self, workspace_root: str | None = None):
         self.workspace_root = workspace_root or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
-    async def _run_command(self, cmd: List[str], cwd: Optional[str] = None, timeout: float = 60.0) -> Dict[str, Any]:
+    async def _run_command(self, cmd: list[str], cwd: str | None = None, timeout: float = 60.0) -> dict[str, Any]:
         """Utility runner for shell commands with timeout."""
         target_dir = cwd or self.workspace_root
         start_time = asyncio.get_event_loop().time()
@@ -68,7 +67,7 @@ class DevAutomationEngine:
                 "command": " ".join(cmd)
             }
 
-    async def get_git_status(self) -> Dict[str, Any]:
+    async def get_git_status(self) -> dict[str, Any]:
         """Fetch current git status, active branch, and modified files."""
         branch_res = await self._run_command(["git", "rev-parse", "--abbrev-ref", "HEAD"])
         status_res = await self._run_command(["git", "status", "--porcelain"])
@@ -97,7 +96,7 @@ class DevAutomationEngine:
             "untracked_files": untracked_files
         }
 
-    async def format_code(self, req: FormatCodeRequest) -> Dict[str, Any]:
+    async def format_code(self, req: FormatCodeRequest) -> dict[str, Any]:
         """Run code formatting tools on file or workspace."""
         file_target = req.file_path or "."
         is_python = file_target.endswith(".py") or req.formatter in ["black", "ruff"]
@@ -115,7 +114,7 @@ class DevAutomationEngine:
             cmd = ["npx", "prettier", "--write", file_target]
             return await self._run_command(cmd, cwd=os.path.join(self.workspace_root, "meridian_frontend"))
 
-    async def run_tests(self, req: RunTestsRequest) -> Dict[str, Any]:
+    async def run_tests(self, req: RunTestsRequest) -> dict[str, Any]:
         """Run pytest test suite with options."""
         cmd = [sys.executable, "-m", "pytest"]
         if req.grep_filter:
@@ -127,7 +126,7 @@ class DevAutomationEngine:
         res = await self._run_command(cmd, cwd=backend_dir, timeout=120.0)
         return res
 
-    async def build_project(self, req: BuildProjectRequest) -> Dict[str, Any]:
+    async def build_project(self, req: BuildProjectRequest) -> dict[str, Any]:
         """Build backend or frontend project targets."""
         results = {}
         if req.target in ["frontend", "all"]:

@@ -3,11 +3,11 @@ atomic_storage.py — Crash-resilient atomic file read/write operations for Meri
 Guarantees zero file corruption on abrupt system restarts, process kills, or power cuts.
 """
 
-import os
 import json
-import tempfile
 import logging
-from typing import Any, Optional
+import os
+import tempfile
+from typing import Any
 
 logger = logging.getLogger("meridian.storage")
 
@@ -52,7 +52,7 @@ def safe_load_json(filepath: str, default: Any = None) -> Any:
         return default
 
     try:
-        with open(filepath, "r", encoding="utf-8") as f:
+        with open(filepath, encoding="utf-8") as f:
             content = f.read().strip()
             if not content:
                 return default

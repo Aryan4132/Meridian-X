@@ -1,12 +1,11 @@
-import logging
-import os
 import importlib
 import importlib.util
 import inspect
+import logging
+import os
 import sys
-import time
 import threading
-from typing import Dict, Any, Callable
+from typing import Any
 
 _observer = None
 _registry_lock = threading.RLock()
@@ -41,7 +40,7 @@ def _load_module_from_path(module_name: str, filepath: str):
     return module
 
 
-def _register_tool(tool_registry: Dict[str, Dict[str, Any]], tool_name: str, cfg: Dict[str, Any], source: str) -> bool:
+def _register_tool(tool_registry: dict[str, dict[str, Any]], tool_name: str, cfg: dict[str, Any], source: str) -> bool:
     """Register a plugin tool, refusing to overwrite existing/core tools (SEC-FIX)."""
     with _registry_lock:
         existing = tool_registry.get(tool_name)
@@ -57,7 +56,7 @@ def _register_tool(tool_registry: Dict[str, Dict[str, Any]], tool_name: str, cfg
     return True
 
 
-def load_plugins(tool_registry: Dict[str, Dict[str, Any]]):
+def load_plugins(tool_registry: dict[str, dict[str, Any]]):
     """Loads PLUGIN_MANIFEST defined tools in Python files under root/plugins/.
 
     SEC-FIX: manifest-defined tools are the only auto-registered surface.
@@ -132,7 +131,7 @@ PLUGIN_MANIFEST = {
     # Start auto hot-reload observer if not already started
     start_plugin_hot_reload(tool_registry)
 
-def reload_dynamic_plugins(tool_registry: Dict[str, Dict[str, Any]]) -> str:
+def reload_dynamic_plugins(tool_registry: dict[str, dict[str, Any]]) -> str:
     """Reload all dynamic plugins in the plugins/ folder and register any new tools."""
     try:
         load_plugins(tool_registry)
@@ -145,7 +144,7 @@ def get_pending_plugin_changes() -> list:
     """Files modified on disk that are waiting for an explicit reload."""
     return sorted(_pending_plugin_changes)
 
-def start_plugin_hot_reload(tool_registry: Dict[str, Dict[str, Any]]):
+def start_plugin_hot_reload(tool_registry: dict[str, dict[str, Any]]):
     """Start watchdog observer to DETECT plugin file changes.
 
     SEC-FIX: the observer no longer imports/executes changed files by itself —
@@ -158,8 +157,8 @@ def start_plugin_hot_reload(tool_registry: Dict[str, Dict[str, Any]]):
         return
 
     try:
-        from watchdog.observers import Observer
         from watchdog.events import FileSystemEventHandler
+        from watchdog.observers import Observer
 
         plugins_dir = _resolve_plugins_dir()
         if not os.path.exists(plugins_dir):

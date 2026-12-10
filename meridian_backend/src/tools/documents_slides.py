@@ -6,7 +6,8 @@ imports keep working.
 """
 
 import os
-from typing import Dict, Any, List, Optional
+from typing import Any
+
 from src.core.audit_logger import log_sensitive_action
 
 # PowerPoint presentations (all-or-nothing so partial imports cannot NameError later)
@@ -18,7 +19,7 @@ except ImportError:
     Inches = None
     Pt = None
 
-def create_powerpoint_presentation(file_path: str, slides: List[Dict[str, Any]]) -> str:
+def create_powerpoint_presentation(file_path: str, slides: list[dict[str, Any]]) -> str:
     """
     Creates a PowerPoint (.pptx) presentation.
     slides is a list of dicts: [{'title': 'Slide 1 Title', 'content': ['Point A', 'Point B']}, ...]
@@ -69,11 +70,11 @@ def create_powerpoint_presentation(file_path: str, slides: List[Dict[str, Any]])
 def edit_powerpoint_presentation(
     file_path: str, 
     action: str, 
-    slide_index: Optional[int] = None, 
-    title: Optional[str] = None, 
-    content: Optional[List[str]] = None,
-    find_text: Optional[str] = None,
-    replace_text: Optional[str] = None
+    slide_index: int | None = None, 
+    title: str | None = None, 
+    content: list[str] | None = None,
+    find_text: str | None = None,
+    replace_text: str | None = None
 ) -> str:
     """
     Edits a PowerPoint (.pptx) file.

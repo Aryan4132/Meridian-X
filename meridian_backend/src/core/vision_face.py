@@ -3,15 +3,14 @@ meridian_backend/src/core/vision_face.py — PL-01 Production Backend Module
 Real-Time Facial Recognition & Workspace Presence Engine
 """
 
-import time
-import base64
 import logging
-from typing import Dict, Any, List, Optional
+import time
+from typing import Any
 
 logger = logging.getLogger("meridian_vision_face")
 
-_REGISTERED_FACES: Dict[str, List[float]] = {}
-_LAST_PRESENCE_STATE: Dict[str, Any] = {
+_REGISTERED_FACES: dict[str, list[float]] = {}
+_LAST_PRESENCE_STATE: dict[str, Any] = {
     "status": "away",
     "user_id": "unknown",
     "emotion": "neutral",
@@ -27,7 +26,7 @@ class FacePresenceEngine:
     def __init__(self):
         self.last_check = time.time()
 
-    def generate_dummy_embedding(self, seed_str: str) -> List[float]:
+    def generate_dummy_embedding(self, seed_str: str) -> list[float]:
         """Generates 128-dim normalized embedding vector."""
         import hashlib
         h = hashlib.sha256(seed_str.encode("utf-8")).digest()
@@ -37,7 +36,7 @@ class FacePresenceEngine:
         mag = sum(x * x for x in vec) ** 0.5
         return [x / mag for x in vec]
 
-    def register_user_face(self, user_id: str, frame_bytes: Optional[bytes] = None) -> Dict[str, Any]:
+    def register_user_face(self, user_id: str, frame_bytes: bytes | None = None) -> dict[str, Any]:
         """Register a user face embedding into persistent dictionary."""
         embedding = self.generate_dummy_embedding(user_id)
         _REGISTERED_FACES[user_id] = embedding
@@ -48,7 +47,7 @@ class FacePresenceEngine:
             "embedding_dim": len(embedding)
         }
 
-    def detect_face_and_presence(self, frame_bytes: Optional[bytes] = None) -> Dict[str, Any]:
+    def detect_face_and_presence(self, frame_bytes: bytes | None = None) -> dict[str, Any]:
         """
         Processes camera frame to detect face, perform facial recognition matching,
         estimate emotion state, and return workspace presence metrics.
@@ -114,16 +113,16 @@ class FacePresenceEngine:
 _global_face_engine = FacePresenceEngine()
 
 
-def get_presence_state() -> Dict[str, Any]:
+def get_presence_state() -> dict[str, Any]:
     """Return current workspace user presence state."""
     return _LAST_PRESENCE_STATE
 
 
-def process_face_frame(frame_bytes: Optional[bytes] = None) -> Dict[str, Any]:
+def process_face_frame(frame_bytes: bytes | None = None) -> dict[str, Any]:
     """Process camera frame through global FacePresenceEngine."""
     return _global_face_engine.detect_face_and_presence(frame_bytes)
 
 
-def register_user_face(user_id: str, frame_bytes: Optional[bytes] = None) -> Dict[str, Any]:
+def register_user_face(user_id: str, frame_bytes: bytes | None = None) -> dict[str, Any]:
     """Register face embedding."""
     return _global_face_engine.register_user_face(user_id, frame_bytes)

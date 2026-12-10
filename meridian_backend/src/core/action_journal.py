@@ -3,10 +3,11 @@ action_journal.py — Reversible Action Journal & Undo Engine (BUTLER-14)
 Tracks agent tool mutations with inverse restoration functions, enabling one-tap UI undo and "undo that" voice/chat commands.
 """
 
-import time
 import json
 import logging
-from typing import Dict, Any, List, Optional, Tuple
+import time
+from typing import Any
+
 import database
 
 logger = logging.getLogger("meridian_action_journal")
@@ -16,14 +17,14 @@ class ActionJournal:
     """Stack of reversible actions with inverse handlers for seamless undo execution."""
 
     def __init__(self):
-        self._memory_stack: List[Dict[str, Any]] = []
+        self._memory_stack: list[dict[str, Any]] = []
 
     def record_action(
         self,
         tool: str,
-        arguments: Dict[str, Any],
+        arguments: dict[str, Any],
         inverse_tool: str,
-        inverse_arguments: Dict[str, Any],
+        inverse_arguments: dict[str, Any],
         description: str = ""
     ) -> str:
         """Records a reversible action into journal stack."""
@@ -77,7 +78,7 @@ class ActionJournal:
 
         return action_id
 
-    def get_recent_actions(self, limit: int = 20) -> List[Dict[str, Any]]:
+    def get_recent_actions(self, limit: int = 20) -> list[dict[str, Any]]:
         """Returns recent reversible actions from journal."""
         if self._memory_stack:
             return list(reversed(self._memory_stack[-limit:]))
@@ -119,7 +120,7 @@ class ActionJournal:
             logger.debug(f"[ActionJournal] DB fetch error: {e}")
             return []
 
-    def undo_action(self, action_id: Optional[str] = None) -> Dict[str, Any]:
+    def undo_action(self, action_id: str | None = None) -> dict[str, Any]:
         """Executes inverse tool handler for target action or last recorded action."""
         actions = self.get_recent_actions(50)
         target = None

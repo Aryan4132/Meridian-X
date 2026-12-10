@@ -7,17 +7,17 @@ Provides voice/command triggered immediate lockdown:
 4. Freezes key vault sessions until valid PIN/biometric authorization.
 """
 
+import ctypes
+import hashlib
+import logging
 import os
 import sys
-import ctypes
-import logging
-import hashlib
-from typing import Dict, Any, Optional
+from typing import Any
 
 logger = logging.getLogger("meridian_emergency_lockdown")
 
 # Global lockdown state
-_LOCKDOWN_STATE: Dict[str, Any] = {
+_LOCKDOWN_STATE: dict[str, Any] = {
     "is_locked": False,
     "mic_muted": False,
     "camera_disabled": False,
@@ -49,7 +49,7 @@ def lock_workstation_os() -> bool:
         logger.error(f"[Emergency Lockdown] Failed to lock workstation screen: {e}")
         return False
 
-def trigger_emergency_lockdown(pin: Optional[str] = None) -> Dict[str, Any]:
+def trigger_emergency_lockdown(pin: str | None = None) -> dict[str, Any]:
     """
     Triggers complete system lockdown:
     - Locks workstation
@@ -93,7 +93,7 @@ def trigger_emergency_lockdown(pin: Optional[str] = None) -> Dict[str, Any]:
         "message": "Emergency Lockdown activated. Security PIN required to restore system."
     }
 
-def verify_and_unlock(pin: str) -> Dict[str, Any]:
+def verify_and_unlock(pin: str) -> dict[str, Any]:
     """Verifies security PIN and lifts Emergency Lockdown."""
     global _LOCKDOWN_STATE
     if not _LOCKDOWN_STATE["is_locked"]:
@@ -125,7 +125,7 @@ def verify_and_unlock(pin: str) -> Dict[str, Any]:
         "message": "Emergency Lockdown lifted. System state restored."
     }
 
-def get_lockdown_status() -> Dict[str, Any]:
+def get_lockdown_status() -> dict[str, Any]:
     """Returns current lockdown state."""
     return {
         "is_locked": _LOCKDOWN_STATE["is_locked"],

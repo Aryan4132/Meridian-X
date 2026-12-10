@@ -4,9 +4,9 @@ Manages posture reminders, 20-20-20 eye strain alerts, hydration tracking, and d
 """
 
 import time
-from typing import Dict, Any
+from typing import Any
 
-_wellness_state: Dict[str, Any] = {
+_wellness_state: dict[str, Any] = {
     "hydration_ml": 1250,
     "hydration_target_ml": 2500,
     "stretches_completed": 3,
@@ -39,7 +39,7 @@ def trigger_ergonomic_break(break_type: str = "eye_strain") -> str:
         _wellness_state["stretches_completed"] += 1
         return "Stretch Break: Stand up, stretch back and neck, take 3 deep breaths, and walk for 60 seconds."
 
-def calculate_daily_wellness_score() -> Dict[str, Any]:
+def calculate_daily_wellness_score() -> dict[str, Any]:
     """Computes daily holistic wellness score (0-100) based on hydration, breaks, and health metrics."""
     from src.tools.health_ingest import get_health_metrics_summary
     health = get_health_metrics_summary()

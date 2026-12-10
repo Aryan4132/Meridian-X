@@ -2,14 +2,14 @@
 guard.py — System health, process monitoring, game mode auto-detection, and resource guards.
 """
 
-import os
-import time
-import socket
-import psutil
-import platform
-import subprocess
 import logging
-from typing import Optional, Tuple, Set
+import os
+import platform
+import socket
+import subprocess
+import time
+
+import psutil
 
 logger = logging.getLogger("meridian.guard")
 
@@ -29,15 +29,15 @@ _last_ram_alert: float = 0.0
 _last_disk_alert: float = 0.0
 _health_cooldown: int = 300  # 5 minutes
 
-_auto_detected_game_pid: Optional[int] = None
-_auto_detected_game_name: Optional[str] = None
+_auto_detected_game_pid: int | None = None
+_auto_detected_game_name: str | None = None
 
 _last_battery_alert: float = 0.0
 _last_network_alert: float = 0.0
 _is_offline: bool = False
 
 _last_distraction_alert: float = 0.0
-_distraction_start_time: Optional[float] = None
+_distraction_start_time: float | None = None
 _last_window_title: str = ""
 
 
@@ -121,7 +121,7 @@ def check_system_health():
         print(f"[Proactive] Health check error: {e}")
 
 
-def get_active_process_and_title() -> Tuple[str, str, Optional[int]]:
+def get_active_process_and_title() -> tuple[str, str, int | None]:
     sys_platform = platform.system()
     title = ""
     proc_name = ""
@@ -242,7 +242,7 @@ def is_system_busy_or_fullscreen(hwnd) -> bool:
     return False
 
 
-def is_game_process_running(pid: int, expected_name: Optional[str]) -> bool:
+def is_game_process_running(pid: int, expected_name: str | None) -> bool:
     if not pid or not expected_name:
         return False
     try:
@@ -254,7 +254,7 @@ def is_game_process_running(pid: int, expected_name: Optional[str]) -> bool:
     return False
 
 
-def get_app_pids() -> Set[int]:
+def get_app_pids() -> set[int]:
     pids = {os.getpid()}
     try:
         parent = psutil.Process().parent()

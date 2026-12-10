@@ -4,10 +4,11 @@ Validates scripted scenario coverage and heuristic prompt matching from tool_sce
 Fires proactive nudges if tool selection degrades.
 """
 
-import os
-import yaml
 import logging
-from typing import Dict, Any, List, Optional
+import os
+from typing import Any
+
+import yaml
 
 from src.tools.registry import registry
 
@@ -17,7 +18,7 @@ logger = logging.getLogger(__name__)
 class ToolRegressionSentinel:
     """Continuously evaluates tool registry availability and NL heuristic routing."""
 
-    VIRTUAL_TOOLS: List[str] = [
+    VIRTUAL_TOOLS: list[str] = [
         "search_codebase",
         "browser_use_task",
         "get_all_memories",
@@ -32,18 +33,18 @@ class ToolRegressionSentinel:
             )
         self.scenarios_path = os.path.abspath(scenarios_path)
 
-    def load_scenarios(self) -> List[Dict[str, Any]]:
+    def load_scenarios(self) -> list[dict[str, Any]]:
         if not os.path.exists(self.scenarios_path):
             return []
         try:
-            with open(self.scenarios_path, "r", encoding="utf-8") as f:
+            with open(self.scenarios_path, encoding="utf-8") as f:
                 data = yaml.safe_load(f)
             return data.get("scenarios", [])
         except Exception as e:
             logger.error("[ToolRegressionSentinel] Failed reading scenarios: %s", e)
             return []
 
-    def validate_scenario_args(self, scenario: Dict[str, Any]) -> bool:
+    def validate_scenario_args(self, scenario: dict[str, Any]) -> bool:
         """Validates that scenario required_args are well-formed and covered in the prompt if applicable."""
         req_args = scenario.get("required_args", {})
         if not req_args:
@@ -55,7 +56,7 @@ class ToolRegressionSentinel:
                 return False
         return True
 
-    def match_prompt_to_tool(self, prompt: str) -> Optional[str]:
+    def match_prompt_to_tool(self, prompt: str) -> str | None:
         """Matches a natural language prompt to a registered or virtual tool via heuristic routing."""
         lower = (prompt or "").lower()
         if "codebase" in lower or "function" in lower or "grep" in lower:
@@ -70,7 +71,7 @@ class ToolRegressionSentinel:
             return "undo_last_action"
         return None
 
-    def check_regressions(self) -> Dict[str, Any]:
+    def check_regressions(self) -> dict[str, Any]:
         """Runs validation across all scenarios and returns health summary."""
         scenarios = self.load_scenarios()
         if not scenarios:

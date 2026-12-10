@@ -5,7 +5,7 @@ import {
   Eye, Minus, Square, X, Sparkles, Terminal
 } from 'lucide-react';
 import { useApp, TabId } from '../AppContext';
-import { MascotCharacter } from '../Mascot';
+import { MascotCharacter } from './MascotCharacter';
 
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { invoke } from '@tauri-apps/api/core';
@@ -118,7 +118,7 @@ export default function NavRail() {
               fontFamily: "var(--font-mono, monospace)",
               letterSpacing: '0.06em',
             }}>
-              AUTONOMOUS v0.1.8
+              AUTONOMOUS v0.1.9
             </span>
           </div>
         )}

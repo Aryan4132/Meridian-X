@@ -14,13 +14,13 @@ prompt generation can never break because of a skill file.
 import logging
 import os
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 logger = logging.getLogger("meridian_skills")
 
 _FRONT_MATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 
-_skill_packs_cache: Optional[Dict[str, Dict[str, Any]]] = None
+_skill_packs_cache: dict[str, dict[str, Any]] | None = None
 
 
 def find_skills_dir() -> str:
@@ -34,7 +34,7 @@ def find_skills_dir() -> str:
         return os.path.join(root_dir, "plugins", "skills")
 
 
-def _parse_skill_manifest(skill_dir: str) -> Optional[Dict[str, Any]]:
+def _parse_skill_manifest(skill_dir: str) -> dict[str, Any] | None:
     """Parse SKILL.md front-matter + tools.yaml into a skill dict."""
     import yaml
 
@@ -43,7 +43,7 @@ def _parse_skill_manifest(skill_dir: str) -> Optional[Dict[str, Any]]:
     if not (os.path.isfile(manifest_path) and os.path.isfile(tools_path)):
         return None
 
-    with open(manifest_path, "r", encoding="utf-8") as f:
+    with open(manifest_path, encoding="utf-8") as f:
         content = f.read()
     m = _FRONT_MATTER_RE.match(content)
     if not m:
@@ -51,7 +51,7 @@ def _parse_skill_manifest(skill_dir: str) -> Optional[Dict[str, Any]]:
         return None
     meta = yaml.safe_load(m.group(1)) or {}
 
-    with open(tools_path, "r", encoding="utf-8") as f:
+    with open(tools_path, encoding="utf-8") as f:
         tools_doc = yaml.safe_load(f) or {}
     tools = tools_doc.get("tools", []) or []
     if not isinstance(tools, list):
@@ -78,12 +78,12 @@ def _parse_skill_manifest(skill_dir: str) -> Optional[Dict[str, Any]]:
     }
 
 
-def load_skill_packs(skills_dir: Optional[str] = None, force_reload: bool = False) -> Dict[str, Dict[str, Any]]:
+def load_skill_packs(skills_dir: str | None = None, force_reload: bool = False) -> dict[str, dict[str, Any]]:
     """Load all skill packs from disk (cached). Never raises on bad files."""
     global _skill_packs_cache
     if _skill_packs_cache is not None and not force_reload:
         return _skill_packs_cache
-    packs: Dict[str, Dict[str, Any]] = {}
+    packs: dict[str, dict[str, Any]] = {}
     base = skills_dir or find_skills_dir()
     try:
         entries = sorted(os.listdir(base))
@@ -104,9 +104,9 @@ def load_skill_packs(skills_dir: Optional[str] = None, force_reload: bool = Fals
     return packs
 
 
-def validate_skill_packs(packs: Dict[str, Dict[str, Any]], registry: Dict[str, Dict[str, Any]]) -> List[str]:
+def validate_skill_packs(packs: dict[str, dict[str, Any]], registry: dict[str, dict[str, Any]]) -> list[str]:
     """Return human-readable warnings for skill tools missing from the registry or tier mismatches."""
-    warnings: List[str] = []
+    warnings: list[str] = []
     for pack_name, pack in packs.items():
         for t in pack.get("tools", []):
             info = registry.get(t["name"])
@@ -120,10 +120,10 @@ def validate_skill_packs(packs: Dict[str, Dict[str, Any]], registry: Dict[str, D
     return warnings
 
 
-def match_skills_for_prompt(prompt: str, packs: Dict[str, Dict[str, Any]]) -> List[str]:
+def match_skills_for_prompt(prompt: str, packs: dict[str, dict[str, Any]]) -> list[str]:
     """Return tool names from skill packs whose keywords hit the prompt."""
     p_lower = (prompt or "").lower()
-    matched: List[str] = []
+    matched: list[str] = []
     for pack in packs.values():
         if any(kw and kw in p_lower for kw in pack.get("keywords", [])):
             matched.extend(t["name"] for t in pack.get("tools", []))

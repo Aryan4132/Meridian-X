@@ -3,25 +3,23 @@ loop_parser.py — Parsing, Model Resolution, and Response Formatting Sub-module
 Extracts structured JSON/XML tool calls, handles model name tag matching,
 and formats final speech and text responses.
 """
-import logging
-
-import re
-import json
 import asyncio
+import json
+import logging
+import re
 import time
-from typing import Dict, Any, Optional, List
+from typing import Any
+
 import ollama
 
 from database import get_auditor_model
-from src.tools.registry import TOOL_REGISTRY
-
 
 # ---------------------------------------------------------------------------
 # #10 FIX: 60-second TTL cache for resolve_local_model_name.
 # client.list() is a network call to Ollama. Caching avoids redundant round-trips
 # on every request when the installed model set rarely changes.
 # ---------------------------------------------------------------------------
-_model_name_cache: Dict[str, Any] = {}  # key → {"result": str, "expires": float}
+_model_name_cache: dict[str, Any] = {}  # key → {"result": str, "expires": float}
 _MODEL_CACHE_TTL = 60.0  # seconds
 
 
@@ -108,9 +106,6 @@ def invalidate_model_name_cache() -> None:
     _model_name_cache.clear()
 
 
-from src.core.loop_stream import estimate_token_count, generate_tools_doc, TOOL_SIGNATURES
-
-
 
 
 async def transliterate_to_devanagari(text: str, client: ollama.Client) -> str:
@@ -154,7 +149,7 @@ async def transliterate_to_devanagari(text: str, client: ollama.Client) -> str:
 
 
 
-def repair_and_extract_json(text: str) -> Optional[Dict[str, Any]]:
+def repair_and_extract_json(text: str) -> dict[str, Any] | None:
     """Tries multiple recovery strategies to extract or repair structured response JSON."""
     if not text or not text.strip():
         return None
@@ -327,7 +322,7 @@ async def process_final_response(text: str, user_lang: str, client: ollama.Clien
     return json.dumps(json_data, ensure_ascii=False)
 
 
-def parse_attributes(attr_str: str) -> Dict[str, Any]:
+def parse_attributes(attr_str: str) -> dict[str, Any]:
     attrs = {}
     if not attr_str:
         return attrs
@@ -351,7 +346,7 @@ class StreamingXMLParser:
         self.yielded_thought_len = 0
         self.yielded_finish_len = 0
 
-    def feed(self, chunk: str) -> List[Dict[str, Any]]:
+    def feed(self, chunk: str) -> list[dict[str, Any]]:
         self.buffer += chunk
         events = []
         
@@ -594,7 +589,7 @@ class StreamingXMLParser:
         return events
 
 
-def fallback_extract_tool_calls(text: str) -> List[tuple[str, str]]:
+def fallback_extract_tool_calls(text: str) -> list[tuple[str, str]]:
     """
     SLM / Small-Model Resilience Parser:
     Extracts tool calls when small models deviate from strict XML tags, e.g.:
@@ -607,10 +602,10 @@ def fallback_extract_tool_calls(text: str) -> List[tuple[str, str]]:
     if not text or not text.strip():
         return []
 
-    from src.tools.registry import TOOL_REGISTRY
     from src.core.loop_executor import sanitize_tool_args_str
+    from src.tools.registry import TOOL_REGISTRY
 
-    calls: List[tuple[str, str]] = []
+    calls: list[tuple[str, str]] = []
     seen = set()
 
     def _add_call(name: str, raw_args: str) -> None:

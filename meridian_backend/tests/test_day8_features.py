@@ -89,8 +89,9 @@ def test_edr_behavior_monitor():
     assert "flagged_threats_count" in edr_res
 
 
-def test_malware_scanner_and_quarantine(tmp_path):
+def test_malware_scanner_and_quarantine(tmp_path, monkeypatch):
     """Verify SEC-36 Signature scanner, entropy calculation, and AES-quarantine."""
+    monkeypatch.setattr("src.core.malware_scanner.QUARANTINE_DIR", str(tmp_path / ".quarantine"))
     # 1. Entropy calculation check
     random_bytes = os.urandom(1000)
     high_entropy = calculate_entropy(random_bytes)

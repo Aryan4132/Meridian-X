@@ -5,7 +5,7 @@ Performs hybrid search relevance scoring, document reranking, noise reduction, a
 
 import math
 import re
-from typing import Dict, Any, List, Optional
+from typing import Any
 
 
 class RAGContextOptimizer:
@@ -37,11 +37,11 @@ class RAGContextOptimizer:
     def rerank_and_optimize(
         self,
         query: str,
-        documents: List[Dict[str, Any]],
-        vector_scores: Optional[List[float]] = None,
-        top_k: Optional[int] = None,
-        max_token_budget: Optional[int] = 4000
-    ) -> List[Dict[str, Any]]:
+        documents: list[dict[str, Any]],
+        vector_scores: list[float] | None = None,
+        top_k: int | None = None,
+        max_token_budget: int | None = 4000
+    ) -> list[dict[str, Any]]:
         """
         Reranks retrieved documents combining dense vector scores and sparse BM25 scores.
         Filters noise below threshold and enforces max token budget.

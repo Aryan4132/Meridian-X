@@ -3,12 +3,11 @@ whatsapp_manager.py — WhatsApp Integration Engine (WAP-01, WAP-02)
 Manages WhatsApp contacts, resolves recipient names, and pulls recent chat messages.
 """
 
+import logging
 import os
 import time
-import json
-import logging
-from typing import List, Dict, Any, Optional
-from database import save_whatsapp_contact, get_whatsapp_contacts, resolve_whatsapp_contact
+
+from database import get_whatsapp_contacts, resolve_whatsapp_contact, save_whatsapp_contact
 
 logger = logging.getLogger("meridian_whatsapp")
 

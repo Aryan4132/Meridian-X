@@ -3,13 +3,8 @@ meridian_backend/src/tools/video_editor.py — Production Backend Module
 Automated Video Editing, Trimming, Subtitling & Media Processing Engine
 """
 
-import os
-import sys
-import time
-import glob
-import subprocess
 import logging
-from typing import List, Dict, Any, Optional
+import os
 
 logger = logging.getLogger("meridian_video_editor")
 
@@ -56,7 +51,7 @@ def trim_video(input_file: str, output_file: str, start_sec: float, end_sec: flo
         return f"Trim video failed: {exc}"
 
 
-def concat_videos(input_files: List[str], output_file: str) -> str:
+def concat_videos(input_files: list[str], output_file: str) -> str:
     """Concatenate multiple video files into a single merged video file."""
     if not input_files:
         return "Error: No input video files provided."

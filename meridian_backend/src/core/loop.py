@@ -1,83 +1,77 @@
+import asyncio
+import json
 import logging
 import os
-import json
-import asyncio
-import time
 import threading
-from typing import Dict, Any, List, AsyncGenerator, Tuple, Optional
+import time
+from collections.abc import AsyncGenerator
+from typing import Any
 
-from src.tools.registry import call_tool, TOOL_REGISTRY
 from database import (
-    add_to_task_log,
     add_to_conversations,
-    get_conversation_history,
-    check_semantic_cache,
     add_to_semantic_cache,
+    add_to_task_log,
+    check_semantic_cache,
     get_auditor_model,
+    get_conversation_history,
+    get_ollama_client,  # noqa: F401
     get_user_profile,
-    get_ollama_client,
 )
 from src.core.bus import event_bus
-from src.core.speculative import preheat_tool
 from src.core.confirmations import (
-    active_confirmations,
-    get_confirmations_lock,
-    register_confirmation,
-    approve_confirmation,
-    pop_confirmation,
-    check_approval_gate,
+    active_confirmations,  # noqa: F401
+    approve_confirmation,  # noqa: F401
+    check_approval_gate,  # noqa: F401
+    get_confirmations_lock,  # noqa: F401
+    pop_confirmation,  # noqa: F401
+    register_confirmation,  # noqa: F401
 )
-
+from src.core.consensus_engine import (
+    handle_turn_finish,
+)
 from src.core.llm_clients import (
     get_cached_ollama_client,
     get_gpu_vram_usage,
 )
-
-from src.core.loop_planning import (
-    detect_complex_prompt,
-    run_self_question_check,
-    route_model_by_complexity,
-    run_memory_summarization_background,
-    run_htp_pipeline,
-    enrich_system_prompt,
+from src.core.loop_dispatcher import (
+    EXEMPT_TOOLS,
+    process_tool_turn,
 )
-
 from src.core.loop_executor import (
+    check_llm_tool_output_anomaly,  # noqa: F401
     clean_final_text,
+    execute_single_tool_async,  # noqa: F401
     prune_and_compress_history,
-    check_llm_tool_output_anomaly,
-    execute_single_tool_async,
 )
-
 from src.core.loop_parser import (
     StreamingXMLParser,
-    resolve_local_model_name,
     fallback_extract_tool_calls,
+    resolve_local_model_name,
 )
-
-from src.core.loop_dispatcher import (
-    process_tool_turn,
-    EXEMPT_TOOLS,
+from src.core.loop_planning import (
+    detect_complex_prompt,
+    enrich_system_prompt,
+    route_model_by_complexity,
+    run_htp_pipeline,
+    run_memory_summarization_background,
+    run_self_question_check,
 )
-
 from src.core.loop_stream import (
-    generate_tools_doc,
-    create_model_response_stream,
     async_iter_stream,
+    create_model_response_stream,
+    estimate_token_count,
     extract_chunk_content,
+    generate_tools_doc,
 )
-
-from src.core.consensus_engine import (
-    handle_turn_finish,
-)
+from src.core.speculative import preheat_tool
 
 # Active tree and debate state tables
-active_trees: Dict[str, Dict[str, Any]] = {}
-active_debates: Dict[str, Dict[str, Any]] = {}
-_temporal_graphs: Dict[str, Any] = {}
+active_trees: dict[str, dict[str, Any]] = {}
+active_debates: dict[str, dict[str, Any]] = {}
+_temporal_graphs: dict[str, Any] = {}
 
 _interrupt_event = threading.Event()
-_session_interrupts: Dict[str, threading.Event] = {}
+_session_interrupts: dict[str, threading.Event] = {}
 _session_interrupt_lock = threading.Lock()
 
 
@@ -89,7 +83,7 @@ def get_session_interrupt_event(session_id: str = "default") -> threading.Event:
         return _session_interrupts[session_id]
 
 
-def interrupt_agent_loop(session_id: Optional[str] = None):
+def interrupt_agent_loop(session_id: str | None = None):
     """Signal active agent loop(s) to stop at the next safe checkpoint, silence TTS, and clean up spawned children."""
     _interrupt_event.set()
     try:
@@ -139,8 +133,10 @@ async def run_react_agent_loop(
         data_lines = [f"data: {line}" for line in lines]
         return f"event: {event_type}\n" + "\n".join(data_lines) + "\n\n"
 
-    # Check semantic cache first
-    cached = check_semantic_cache(prompt)
+    # Check semantic cache first (bypass for stateful/tool-dependent queries)
+    from src.db.cache import should_bypass_semantic_cache
+    bypass_cache = should_bypass_semantic_cache(prompt)
+    cached = None if bypass_cache else check_semantic_cache(prompt)
     if cached:
         yield sse_event("thought", json.dumps({"type": "planning", "text": "Semantic Cache Match: returns instantly (<5ms) from Turbovec", "tool": "semantic_cache"}))
         yield sse_event("text", cached)
@@ -199,7 +195,7 @@ async def run_react_agent_loop(
             yield sse_chunk
         return
 
-    from src.core.mode import build_system_prompt, detect_user_language, classify_mode
+    from src.core.mode import build_system_prompt, classify_mode, detect_user_language
     detected_mode = classify_mode(prompt)
 
     # Dynamic multi-mode routing
@@ -270,7 +266,7 @@ async def run_react_agent_loop(
     session_ev = get_session_interrupt_event(session_id)
     session_ev.clear()
     _interrupt_event.clear()
-    executed_tools_all_turns: List[str] = []
+    executed_tools_all_turns: list[str] = []
 
     try:
         while turn < max_turns:
@@ -282,9 +278,8 @@ async def run_react_agent_loop(
                 return
             turn += 1
 
-            # Token budget estimation (char heuristic, warn at 80% of user-configured context limit)
-            total_chars = sum(len(m["content"]) for m in history)
-            estimated_tokens = int(total_chars / 4)
+            # Token budget estimation (content-aware estimate, warn at 80% of user-configured context limit)
+            estimated_tokens = sum(estimate_token_count(m.get("content", "")) for m in history)
 
             raw_user_limit = get_user_profile("context_token_limit")
             try:
@@ -302,11 +297,11 @@ async def run_react_agent_loop(
                     "status": "completed"
                 }))
                 history = await prune_and_compress_history(history, client, model_source=model_source)
-            elif model_source == "local" and len(history) > 9:
+            elif model_source == "local" and len(history) > 24:
                 history = await prune_and_compress_history(history, client, model_source=model_source)
 
-            # Self-Questioning Check
-            if any(k in prompt.lower() for k in ["file", "path", "directory", "folder", "config", "refactor", "codebase"]):
+            # Self-Questioning Check: run once on turn 1 before any tools have executed
+            if turn == 1 and not executed_tools_all_turns and any(k in prompt.lower() for k in ["file", "path", "directory", "folder", "config", "refactor", "codebase"]):
                 is_verified, warning_msg = await run_self_question_check(prompt, history, client, model=resolved_auditor_model)
             else:
                 is_verified, warning_msg = True, ""
@@ -386,6 +381,7 @@ async def run_react_agent_loop(
             parser = StreamingXMLParser()
             full_turn_text = ""
             calls_to_execute = []
+            preheated_calls: set[str] = set()
             thought_id = f"thought-react-{time.time()}"
 
             yield sse_event("thought", json.dumps({
@@ -408,7 +404,9 @@ async def run_react_agent_loop(
                     add_to_task_log("ollama_api", 2, "failed", err_msg)
                     return
 
-                if _interrupt_event.is_set():
+                if _interrupt_event.is_set() or session_ev.is_set():
+                    _interrupt_event.clear()
+                    session_ev.clear()
                     if temp_sys_msg is not None and temp_sys_msg in history:
                         history.remove(temp_sys_msg)
                         temp_sys_msg = None
@@ -422,7 +420,8 @@ async def run_react_agent_loop(
                 full_turn_text += content
                 parsed_events = parser.feed(content)
 
-                if parser.state == "call" and parser.current_call_name:
+                if parser.state == "call" and parser.current_call_name and parser.current_call_name not in preheated_calls:
+                    preheated_calls.add(parser.current_call_name)
                     asyncio.create_task(preheat_tool(parser.current_call_name, parser.current_call_args))
 
                 for event in parsed_events:
@@ -525,7 +524,8 @@ async def run_react_agent_loop(
 
         if not is_worker and final_text.strip():
             add_to_conversations("assistant", final_text)
-            add_to_semantic_cache(prompt, final_text)
+            if not bypass_cache and not executed_tools_all_turns:
+                add_to_semantic_cache(prompt, final_text)
             if executed_tools_all_turns:
                 try:
                     from src.core.reflection_engine import get_reflection_engine
@@ -543,7 +543,7 @@ async def run_react_agent_loop(
             conn = get_sqlite_conn()
             try:
                 cursor = conn.cursor()
-                cursor.execute("SELECT COUNT(*) FROM conversations")
+                cursor.execute("SELECT COUNT(*) FROM conversations WHERE COALESCE(summarized, 0) = 0")
                 total_rows = cursor.fetchone()[0]
             finally:
                 conn.close()

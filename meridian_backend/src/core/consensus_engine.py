@@ -5,12 +5,13 @@ Applies smart gating to bypass debate for low-risk conversational queries,
 preserving sub-500ms voice TTFA while maintaining rigorous checks on code mutations.
 """
 
+import json
+import logging
 import re
 import time
 import uuid
-import json
-import logging
-from typing import Tuple, List, Dict, Any, Optional, AsyncGenerator
+from collections.abc import AsyncGenerator
+from typing import Any
 
 logger = logging.getLogger("meridian.consensus")
 
@@ -46,7 +47,7 @@ def build_consensus_coder_prompt(response_text: str, critique: str) -> str:
     )
 
 
-def filter_temporal_false_positives(critique: str, current_date_str: str = "", executed_search_tool: bool = False) -> Tuple[str, bool]:
+def filter_temporal_false_positives(critique: str, current_date_str: str = "", executed_search_tool: bool = False) -> tuple[str, bool]:
     """Detects and filters out false-positive temporal hallucination critiques
     when current search tool evidence was used or dates are on/before current system date.
     Returns (cleaned_critique, is_false_positive).
@@ -87,7 +88,7 @@ def filter_temporal_false_positives(critique: str, current_date_str: str = "", e
 
 def should_run_debate(
     *args,
-    tool_calls: Optional[List[Any]] = None,
+    tool_calls: list[Any] | None = None,
     goal: str = "",
     finish_text: str = "",
     is_voice: bool = False,
@@ -130,7 +131,7 @@ def should_run_debate(
         "run_command", "git_commit", "git_push", "delete_file",
         "dev_automation", "format_code", "execute_terminal", "browser_use_task"
     }
-    executed_names: List[str] = []
+    executed_names: list[str] = []
     if tool_calls:
         for tc in tool_calls:
             if isinstance(tc, str):
@@ -184,13 +185,14 @@ async def run_debate(
     user_lang: str = "en",
     client: Any = None,
     has_search: bool = False,
-    active_debates: Optional[Dict[str, Any]] = None,
-    emit_thought: Optional[Any] = None
-) -> Tuple[str, str, str]:
+    active_debates: dict[str, Any] | None = None,
+    emit_thought: Any | None = None
+) -> tuple[str, str, str]:
     """Runs Coder vs QA Reviewer consensus debate.
     Returns (debated_finish_text, critique, debate_key).
     """
     import asyncio
+
     from src.core.llm_provider import call_llm
     from src.core.loop_parser import process_final_response
 
@@ -244,13 +246,13 @@ async def handle_turn_finish(
     active_model: str,
     user_lang: str,
     client: Any,
-    executed_tools: List[str],
-    history: List[Dict[str, Any]],
-    active_debates: Dict[str, Any],
-) -> AsyncGenerator[Tuple[str, str], None]:
+    executed_tools: list[str],
+    history: list[dict[str, Any]],
+    active_debates: dict[str, Any],
+) -> AsyncGenerator[tuple[str, str], None]:
     """Handles turn termination, routing between fast bypass and consensus debate, plus proactive suggestions."""
-    from src.core.loop_parser import process_final_response
     from database import get_auditor_model
+    from src.core.loop_parser import process_final_response
 
     is_voice_turn = (user_lang == "voice" or "voice" in active_model.lower())
     if not should_run_debate(tool_calls=executed_tools, goal=prompt, finish_text=finish_text, is_voice=is_voice_turn):

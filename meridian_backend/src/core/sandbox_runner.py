@@ -3,11 +3,9 @@ sandbox_runner.py — Ephemeral Sandboxed Execution Engine (SEC-27)
 Enforces resource bounds (CPU, memory, execution timeouts) for untrusted code execution.
 """
 
-import os
-import time
-import subprocess
 import logging
-from typing import Dict, Any, Optional, Tuple
+import os
+import subprocess
 
 logger = logging.getLogger("meridian_sandbox")
 
@@ -15,8 +13,8 @@ def run_sandboxed_command(
     command: str,
     timeout_sec: float = 15.0,
     max_memory_mb: int = 512,
-    env_vars: Optional[Dict[str, str]] = None
-) -> Tuple[int, str, str]:
+    env_vars: dict[str, str] | None = None
+) -> tuple[int, str, str]:
     """Runs a shell command inside a resource-constrained subprocess sandbox."""
     if not command or not command.strip():
         return 1, "", "Error: Empty command string."

@@ -5,19 +5,18 @@ DoD 5220.22-M compliant multi-pass zero/random-fill secure file shredder
 with cryptographic hash validation and audit wipe certificates.
 """
 
+import logging
 import os
 import secrets
-import hashlib
 import time
-import logging
-from typing import Dict, Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
 class SecureShredderSentinel:
     """Performs permanent multi-pass overwrites on confidential files before removal."""
 
-    def shred_file(self, file_path: str, passes: int = 3) -> Dict[str, Any]:
+    def shred_file(self, file_path: str, passes: int = 3) -> dict[str, Any]:
         """Overwrites file with zeroes and random entropy before deletion."""
         if not os.path.exists(file_path):
             return {"status": "error", "message": f"File {file_path} not found"}
@@ -67,6 +66,6 @@ class SecureShredderSentinel:
 
 secure_shredder_sentinel = SecureShredderSentinel()
 
-def secure_shred_file(file_path: str, passes: int = 3) -> Dict[str, Any]:
+def secure_shred_file(file_path: str, passes: int = 3) -> dict[str, Any]:
     return secure_shredder_sentinel.shred_file(file_path=file_path, passes=passes)
 

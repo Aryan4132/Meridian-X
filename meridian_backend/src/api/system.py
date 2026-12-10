@@ -1,26 +1,27 @@
-from urllib.parse import quote
+import json
 import logging
 import os
-import json
-import signal
-import socket
 import platform
 import shutil
+import signal
+import socket
+from typing import Any
+from urllib.parse import quote
+
 import psutil
-from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from database import get_ollama_client_host
 from src.api.deps import limiter
-from src.core.response_models import HealthResponse, DiagnosticsResponse
 from src.core.hardware_detector import detect_hardware_specs
 from src.core.ollama_manager import detect_ollama, stream_pull_model
-from database import get_ollama_client_host
+from src.core.response_models import DiagnosticsResponse, HealthResponse
 
 router = APIRouter(tags=["system"])
 
-CURRENT_VERSION = "0.1.8"
+CURRENT_VERSION = "0.1.9"
 _auto_download_in_progress = False
 _auto_download_ready = False
 
@@ -30,7 +31,7 @@ class DebugLog(BaseModel):
 
 class PullModelRequest(BaseModel):
     model_name: str
-    base_url: Optional[str] = None
+    base_url: str | None = None
 
 class PowerSaveRequest(BaseModel):
     active: bool
@@ -229,12 +230,12 @@ def api_diagnostics(request: Request):
         audit_path = get_audit_log_path()
         log_path = os.path.join(os.path.dirname(audit_path), "meridian.log")
         if os.path.exists(log_path):
-            with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+            with open(log_path, encoding="utf-8", errors="ignore") as f:
                 log_lines = f.readlines()[-50:]
                 
         audit_lines = []
         if os.path.exists(audit_path):
-            with open(audit_path, "r", encoding="utf-8", errors="ignore") as f:
+            with open(audit_path, encoding="utf-8", errors="ignore") as f:
                 audit_lines = f.readlines()[-10:]
                 
         parsed_audits = []
@@ -249,7 +250,8 @@ def api_diagnostics(request: Request):
         for k in env_keys:
             val = os.environ.get(k)
             if val:
-                env_summary[k] = f"configured (length={len(val)})" if "KEY" in k else val
+                is_secret = any(m in k for m in ("KEY", "TOKEN", "PASSWORD", "SECRET", "URI"))
+                env_summary[k] = f"configured (length={len(val)})" if is_secret else val
             else:
                 env_summary[k] = "not set"
 
@@ -322,8 +324,8 @@ def get_startup_status():
 @router.post("/api/system/startup")
 def toggle_startup_status(request: StartupRequest):
     try:
-        import sys
         import subprocess
+        import sys
         project_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         script_path = os.path.join(project_dir, "setup_startup.py")
         python_exe = sys.executable or "python"
@@ -459,9 +461,9 @@ class PairingInfoResponse(BaseModel):
     auth_token: str
     pairing_uri: str
     qr_payload: str
-    tailscale_ip: Optional[str] = None
-    all_endpoints: List[Dict[str, Any]] = []
-    ascii_qr: Optional[str] = None
+    tailscale_ip: str | None = None
+    all_endpoints: list[dict[str, Any]] = []
+    ascii_qr: str | None = None
     lan_enabled: bool = False
 
 @router.get("/api/system/pairing-info", response_model=PairingInfoResponse)
@@ -496,8 +498,9 @@ def get_mobile_pairing_info():
         
         ascii_qr = None
         try:
-            import qrcode
             import io
+
+            import qrcode
             qr = qrcode.QRCode()
             qr.add_data(pairing_uri)
             f = io.StringIO()
@@ -526,9 +529,11 @@ def get_mobile_pairing_info():
 @router.get("/api/mobile/pairing-qr.svg")
 def get_pairing_qr_svg():
     """Generates a clean standalone SVG QR code vector for mobile companion pairing."""
-    from src.core.mobile_bridge import get_network_addresses
     import io
+
     from fastapi.responses import Response
+
+    from src.core.mobile_bridge import get_network_addresses
 
     net = get_network_addresses()
     port = net.get("default_port", 4132)
@@ -549,7 +554,7 @@ def get_pairing_qr_svg():
         svg_bytes = stream.getvalue()
         return Response(content=svg_bytes, media_type="image/svg+xml")
     except Exception:
-        fallback_svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><text x="10" y="100" fill="#00ffff">meridian://pair</text></svg>'
+        fallback_svg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><text x="10" y="100" fill="#00ffff">meridian://pair</text></svg>'
         return Response(content=fallback_svg, media_type="image/svg+xml")
 
 

@@ -1,7 +1,9 @@
 import os
 import time
-from typing import Dict, Any, List
+from typing import Any
+
 from database import get_sqlite_conn
+
 
 def export_session_runbook(output_path: str, format_type: str = "md") -> str:
     # 1. Load conversation items from SQLite
@@ -62,7 +64,7 @@ def export_session_runbook(output_path: str, format_type: str = "md") -> str:
 
     return f"Successfully exported session runbook ({format_type.upper()}) to {output_path}"
 
-def generate_markdown(convs: List[Dict[str, Any]], logs: List[Dict[str, Any]]) -> str:
+def generate_markdown(convs: list[dict[str, Any]], logs: list[dict[str, Any]]) -> str:
     lines = [
         "# Meridian-X: Autonomous Session Runbook",
         f"Generated on: {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}",
@@ -90,7 +92,7 @@ def generate_markdown(convs: List[Dict[str, Any]], logs: List[Dict[str, Any]]) -
         
     return "\n".join(lines)
 
-def generate_html(convs: List[Dict[str, Any]], logs: List[Dict[str, Any]]) -> str:
+def generate_html(convs: list[dict[str, Any]], logs: list[dict[str, Any]]) -> str:
     md_content = generate_markdown(convs, logs)
     # Simple markdown-to-html conversion for standard elements
     html_lines = [

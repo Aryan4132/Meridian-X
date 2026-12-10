@@ -2,9 +2,9 @@
 camera_sentinel.py — Smart Camera & RTSP Security Vision Sentinel (JARVIS-05)
 """
 
-import time
 import logging
-from typing import List, Dict, Any, Optional
+import time
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -12,10 +12,10 @@ class CameraSentinel:
     """Manages RTSP camera streams, motion detection, and room entry alerts."""
 
     def __init__(self):
-        self._feeds: Dict[str, Dict[str, Any]] = {}
-        self._alerts: List[Dict[str, Any]] = []
+        self._feeds: dict[str, dict[str, Any]] = {}
+        self._alerts: list[dict[str, Any]] = []
 
-    def add_feed(self, camera_id: str, name: str, rtsp_url: str) -> Dict[str, Any]:
+    def add_feed(self, camera_id: str, name: str, rtsp_url: str) -> dict[str, Any]:
         feed = {
             "camera_id": camera_id,
             "name": name,
@@ -34,10 +34,10 @@ class CameraSentinel:
             return True
         return False
 
-    def list_camera_feeds(self) -> List[Dict[str, Any]]:
+    def list_camera_feeds(self) -> list[dict[str, Any]]:
         return list(self._feeds.values())
 
-    def capture_rtsp_frame(self, camera_id: str) -> Dict[str, Any]:
+    def capture_rtsp_frame(self, camera_id: str) -> dict[str, Any]:
         """Attempts live hardware frame capture from an RTSP stream using cv2.VideoCapture."""
         feed = self._feeds.get(camera_id)
         if not feed:
@@ -66,7 +66,7 @@ class CameraSentinel:
             logger.debug(f"[CameraSentinel] Hardware capture fallback: {e}")
             return {"status": "simulated_frame", "camera_id": camera_id, "url": rtsp_url}
 
-    def process_frame(self, camera_id: str, motion_score: float = 0.8, objects_detected: Optional[List[str]] = None) -> Dict[str, Any]:
+    def process_frame(self, camera_id: str, motion_score: float = 0.8, objects_detected: list[str] | None = None) -> dict[str, Any]:
         feed = self._feeds.get(camera_id)
         if not feed:
             feed = self.add_feed(camera_id, f"Camera-{camera_id}", f"rtsp://localhost/{camera_id}")
@@ -91,20 +91,20 @@ class CameraSentinel:
 
         return {"status": "normal", "motion_detected": False}
 
-    def get_recent_alerts(self, limit: int = 10) -> List[Dict[str, Any]]:
+    def get_recent_alerts(self, limit: int = 10) -> list[dict[str, Any]]:
         return self._alerts[-limit:]
 
 # Global singleton instance
 _sentinel_instance = CameraSentinel()
 
-def list_camera_feeds() -> List[Dict[str, Any]]:
+def list_camera_feeds() -> list[dict[str, Any]]:
     return _sentinel_instance.list_camera_feeds()
 
-def get_recent_alerts() -> List[Dict[str, Any]]:
+def get_recent_alerts() -> list[dict[str, Any]]:
     return _sentinel_instance.get_recent_alerts()
 
-def add_camera_feed(camera_id: str, name: str, rtsp_url: str) -> Dict[str, Any]:
+def add_camera_feed(camera_id: str, name: str, rtsp_url: str) -> dict[str, Any]:
     return _sentinel_instance.add_feed(camera_id, name, rtsp_url)
 
-def process_camera_frame(camera_id: str, motion_score: float = 0.8, objects_detected: Optional[List[str]] = None) -> Dict[str, Any]:
+def process_camera_frame(camera_id: str, motion_score: float = 0.8, objects_detected: list[str] | None = None) -> dict[str, Any]:
     return _sentinel_instance.process_frame(camera_id, motion_score, objects_detected)

@@ -4,10 +4,8 @@ Unified search engine aggregating RAG docs, AST code graph symbols, chat history
 screenshots, and local files into a single cross-domain query output.
 """
 import logging
-
 import os
-import re
-from typing import Dict, Any, List
+
 
 def universal_search(query: str, domain_filter: str = "all") -> str:
     """
@@ -20,7 +18,7 @@ def universal_search(query: str, domain_filter: str = "all") -> str:
         return "Search query cannot be empty."
 
     query_lower = query_clean.lower()
-    results: List[str] = []
+    results: list[str] = []
 
     # 1. Real Code search (look in workspace python/tsx files)
     if domain_filter in ["all", "code"]:
@@ -34,7 +32,7 @@ def universal_search(query: str, domain_filter: str = "all") -> str:
                         full_path = os.path.join(root, file)
                         rel_path = os.path.relpath(full_path, workspace_root)
                         try:
-                            with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
+                            with open(full_path, encoding="utf-8", errors="ignore") as f:
                                 for line_idx, line in enumerate(f, 1):
                                     if query_lower in line.lower() and ("def " in line or "class " in line or "function " in line or "const " in line):
                                         matched_symbols.append(f"{rel_path}:{line_idx} - {line.strip()[:80]}")

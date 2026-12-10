@@ -4,10 +4,10 @@ Enables Meridian-X to write, validate, and safely hot-reload new Python tools at
 """
 
 import ast
-import os
-import sys
 import logging
-from typing import Dict, Any, Optional
+import os
+from typing import Any
+
 from src.core.audit_logger import log_sensitive_action
 
 logger = logging.getLogger("meridian_dynamic_tools")
@@ -19,7 +19,7 @@ FORBIDDEN_MODULES = {"subprocess", "socket", "ctypes", "pty", "posix", "nt"}
 FORBIDDEN_ATTRS = {"__subclasses__", "__globals__", "__code__", "__closure__", "__bases__"}
 
 
-def _validate_ast_safety(tree: ast.AST) -> Optional[str]:
+def _validate_ast_safety(tree: ast.AST) -> str | None:
     """Inspects AST nodes for dangerous builtins, unsafe imports, and dunder attributes."""
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
@@ -75,7 +75,7 @@ def create_dynamic_tool(tool_name: str, description: str, python_code: str, tier
             for k in dir(builtins)
             if k not in FORBIDDEN_CALLS
         }
-        module_scope: Dict[str, Any] = {"__builtins__": safe_builtins}
+        module_scope: dict[str, Any] = {"__builtins__": safe_builtins}
         exec(python_code, module_scope)
         
         func_to_register = None
@@ -100,7 +100,7 @@ def create_dynamic_tool(tool_name: str, description: str, python_code: str, tier
         log_sensitive_action("DYNAMIC_TOOL_FAILED", tool_name, {"error": str(e)}, "FAILED")
         return f"Failed to register dynamic tool '{tool_name}': {e}"
 
-def generate_dynamic_tool(prompt: str, description: Optional[str] = None, python_code: Optional[str] = None, tier: int = 1) -> str:
+def generate_dynamic_tool(prompt: str, description: str | None = None, python_code: str | None = None, tier: int = 1) -> str:
     """Auto-synthesizes tool metadata and registers dynamic tool."""
     tool_name = prompt.strip().replace(" ", "_").lower()
     desc = description or f"Auto-generated tool from prompt: {prompt}"

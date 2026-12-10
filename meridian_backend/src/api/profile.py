@@ -1,103 +1,72 @@
 import logging
 import os
-from typing import Optional, List
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from database import (
+    add_clipboard_history,
+    get_clipboard_history,
+    get_mongo_db,
     get_sqlite_conn,
     get_user_profile,
     save_user_profile,
-    get_mongo_db,
-    add_clipboard_history,
-    get_clipboard_history
 )
-from src.api.deps import update_local_env_file
+from src.api.deps import (
+    ENV_KEY_MAP,
+    is_masked_secret,
+    is_sensitive_profile_key,
+    mask_secret,
+    update_local_env_file,
+)
 
 router = APIRouter(tags=["profile"])
 
-ENV_KEY_MAP = {
-    "ollama_host": "OLLAMA_HOST",
-    "groq_key": "GROQ_API_KEY",
-    "openrouter_key": "OPENROUTER_API_KEY",
-    "mistral_key": "MISTRAL_API_KEY",
-    "openai_key": "OPENAI_API_KEY",
-    "anthropic_key": "ANTHROPIC_API_KEY",
-    "gemini_key": "GEMINI_API_KEY",
-    "deepseek_key": "DEEPSEEK_API_KEY",
-    "tavily_key": "TAVILY_API_KEY",
-    "discord_token": "DISCORD_BOT_TOKEN",
-    "telegram_token": "TELEGRAM_BOT_TOKEN",
-    "telegram_chat_id": "TELEGRAM_CHAT_ID",
-    "meridian_provider": "MERIDIAN_PROVIDER",
-    "meridian_model": "MERIDIAN_MODEL",
-    "meridian_vision_model": "MERIDIAN_VISION_MODEL",
-    "meridian_auditor_model": "MERIDIAN_AUDITOR_MODEL",
-    "embedding_model": "EMBEDDING_MODEL",
-    "meridian_voice": "MERIDIAN_VOICE",
-    "wakeword_threshold": "WAKEWORD_THRESHOLD",
-    "wakeword_model_filename": "WAKEWORD_MODEL_FILENAME",
-    "wakeword_phrase": "WAKEWORD_PHRASE",
-    "stt_model_size": "STT_MODEL_SIZE",
-    "stt_silence_timeout": "STT_SILENCE_TIMEOUT",
-    "stt_vad_threshold": "STT_VAD_THRESHOLD",
-    "stt_max_duration": "STT_MAX_DURATION",
-    "browser_viewport_width": "BROWSER_VIEWPORT_WIDTH",
-    "browser_viewport_height": "BROWSER_VIEWPORT_HEIGHT",
-    "cpu_warn_threshold": "CPU_WARN_THRESHOLD",
-    "ram_warn_threshold": "RAM_WARN_THRESHOLD",
-    "disk_warn_threshold": "DISK_WARN_THRESHOLD",
-    "distraction_sites": "DISTRACTION_SITES",
-    "smtp_server": "SMTP_SERVER",
-    "smtp_port": "SMTP_PORT",
-    "smtp_email": "SMTP_EMAIL",
-    "smtp_password": "SMTP_PASSWORD",
-    "imap_server": "IMAP_SERVER",
-    "mongodb_uri": "MONGODB_URI",
-    "meridian_log_level": "MERIDIAN_LOG_LEVEL"
-}
-
 class ProfileSaveRequest(BaseModel):
-    tavily_key: Optional[str] = None
-    discord_token: Optional[str] = None
-    telegram_token: Optional[str] = None
-    telegram_chat_id: Optional[str] = None
-    meridian_model: Optional[str] = None
-    meridian_vision_model: Optional[str] = None
-    meridian_model_source: Optional[str] = None
-    groq_key: Optional[str] = None
-    openrouter_key: Optional[str] = None
-    mistral_key: Optional[str] = None
-    openai_key: Optional[str] = None
-    anthropic_key: Optional[str] = None
-    gemini_key: Optional[str] = None
-    deepseek_key: Optional[str] = None
-    meridian_provider: Optional[str] = None
-    ollama_host: Optional[str] = None
-    first_run_completed: Optional[bool] = None
-    meridian_auditor_model: Optional[str] = None
-    meridian_voice: Optional[str] = None
-    wakeword_threshold: Optional[float] = None
-    wakeword_model_filename: Optional[str] = None
-    wakeword_phrase: Optional[str] = None
-    stt_model_size: Optional[str] = None
-    stt_silence_timeout: Optional[float] = None
-    stt_vad_threshold: Optional[float] = None
-    stt_max_duration: Optional[float] = None
-    browser_viewport_width: Optional[int] = None
-    browser_viewport_height: Optional[int] = None
-    cpu_warn_threshold: Optional[float] = None
-    ram_warn_threshold: Optional[float] = None
-    disk_warn_threshold: Optional[float] = None
-    distraction_sites: Optional[List[str]] = None
-    smtp_server: Optional[str] = None
-    smtp_port: Optional[int] = None
-    smtp_email: Optional[str] = None
-    smtp_password: Optional[str] = None
-    imap_server: Optional[str] = None
-    mongodb_uri: Optional[str] = None
-    meridian_log_level: Optional[str] = None
-    embedding_model: Optional[str] = None
+    tavily_key: str | None = None
+    discord_token: str | None = None
+    telegram_token: str | None = None
+    telegram_chat_id: str | None = None
+    meridian_model: str | None = None
+    meridian_vision_model: str | None = None
+    meridian_model_source: str | None = None
+    groq_key: str | None = None
+    openrouter_key: str | None = None
+    mistral_key: str | None = None
+    openai_key: str | None = None
+    anthropic_key: str | None = None
+    gemini_key: str | None = None
+    deepseek_key: str | None = None
+    meridian_provider: str | None = None
+    ollama_host: str | None = None
+    first_run_completed: bool | None = None
+    meridian_auditor_model: str | None = None
+    meridian_voice: str | None = None
+    wakeword_threshold: float | None = None
+    wakeword_model_filename: str | None = None
+    wakeword_phrase: str | None = None
+    stt_model_size: str | None = None
+    stt_silence_timeout: float | None = None
+    stt_vad_threshold: float | None = None
+    stt_max_duration: float | None = None
+    browser_viewport_width: int | None = None
+    browser_viewport_height: int | None = None
+    cpu_warn_threshold: float | None = None
+    ram_warn_threshold: float | None = None
+    disk_warn_threshold: float | None = None
+    distraction_sites: list[str] | None = None
+    smtp_server: str | None = None
+    smtp_port: int | None = None
+    smtp_email: str | None = None
+    smtp_password: str | None = None
+    imap_server: str | None = None
+    mongodb_uri: str | None = None
+    meridian_log_level: str | None = None
+    embedding_model: str | None = None
+    custom_llm_base_url: str | None = None
+    custom_llm_api_key: str | None = None
+    custom_llm_model: str | None = None
+    context_token_limit: int | None = None
 
 class ClipboardRequest(BaseModel):
     text: str
@@ -107,11 +76,16 @@ def profile_save(req: ProfileSaveRequest):
     try:
         update_data = req.model_dump(exclude_unset=True)
         for k, v in update_data.items():
-            if v is not None:
-                save_user_profile(k, v)
-                env_key = ENV_KEY_MAP.get(k)
-                if env_key:
-                    os.environ[env_key] = str(v)
+            if v is None:
+                continue
+            sensitive = is_sensitive_profile_key(k)
+            if sensitive and is_masked_secret(v):
+                continue
+            save_user_profile(k, v)
+            env_key = ENV_KEY_MAP.get(k)
+            if env_key:
+                os.environ[env_key] = str(v)
+                if not sensitive:
                     update_local_env_file(env_key, str(v))
         save_user_profile("first_run_completed", True)
         return {"status": "success"}
@@ -125,6 +99,7 @@ def profile_get_all():
             "tavily_key", "discord_token", "telegram_token", "telegram_chat_id",
             "meridian_model", "meridian_vision_model", "meridian_model_source",
             "openai_key", "anthropic_key", "gemini_key", "deepseek_key", "groq_key", "openrouter_key", "mistral_key",
+            "custom_llm_base_url", "custom_llm_api_key", "custom_llm_model", "context_token_limit",
             "meridian_provider", "ollama_host", "first_run_completed",
             "meridian_auditor_model", "meridian_voice", "wakeword_threshold",
             "wakeword_model_filename", "wakeword_phrase", "stt_model_size",
@@ -138,7 +113,10 @@ def profile_get_all():
         for k in keys:
             val = get_user_profile(k)
             if val is not None:
-                profile[k] = val
+                if is_sensitive_profile_key(k) and isinstance(val, str) and val != "":
+                    profile[k] = mask_secret(val)
+                else:
+                    profile[k] = val
         return profile
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -147,6 +125,8 @@ def profile_get_all():
 def profile_get(key: str):
     try:
         val = get_user_profile(key)
+        if is_sensitive_profile_key(key) and isinstance(val, str) and val != "":
+            return {"key": key, "value": mask_secret(val), "configured": True}
         return {"key": key, "value": val}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -176,7 +156,7 @@ def clipboard_add(request: ClipboardRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/api/clipboard/history")
-def clipboard_history(limit: Optional[int] = 50):
+def clipboard_history(limit: int | None = 50):
     try:
         history = get_clipboard_history(limit or 50)
         return {"history": history}

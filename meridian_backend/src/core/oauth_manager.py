@@ -1,12 +1,11 @@
-import os
-import time
-import json
 import base64
 import hashlib
-import secrets
 import hmac
-from datetime import datetime, timedelta
-from typing import Dict, Any, Optional
+import json
+import os
+import secrets
+import time
+from typing import Any
 
 # JWT Support (using PyJWT or pure-python HMAC-SHA256 fallback)
 try:
@@ -15,7 +14,7 @@ try:
 except ImportError:
     _HAS_PYJWT = False
 
-from src.core.vault import save_secret, get_secret
+from src.core.vault import get_secret, save_secret
 
 # Default JWT secret if not configured in environment
 _JWT_SECRET = os.getenv("OAUTH_JWT_SECRET") or os.getenv("MERIDIAN_API_KEY") or secrets.token_hex(32)
@@ -24,7 +23,7 @@ _ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24  # 24 hours
 _REFRESH_TOKEN_EXPIRE_DAYS = 30
 
 # Registered OAuth Providers & default endpoints
-OAUTH_PROVIDERS: Dict[str, Dict[str, Any]] = {
+OAUTH_PROVIDERS: dict[str, dict[str, Any]] = {
     "google": {
         "name": "Google Workspace",
         "auth_url": "https://accounts.google.com/o/oauth2/v2/auth",
@@ -63,10 +62,10 @@ OAUTH_PROVIDERS: Dict[str, Dict[str, Any]] = {
 }
 
 # In-memory PKCE state store (code_verifier keyed by state token, TTL 10 mins)
-_PKCE_STATES: Dict[str, Dict[str, Any]] = {}
+_PKCE_STATES: dict[str, dict[str, Any]] = {}
 
 
-def generate_pkce_pair() -> Dict[str, str]:
+def generate_pkce_pair() -> dict[str, str]:
     """Generates a cryptographically secure PKCE code verifier and SHA256 code challenge."""
     code_verifier = secrets.token_urlsafe(64)[:128]
     digest = hashlib.sha256(code_verifier.encode("ascii")).digest()
@@ -85,7 +84,7 @@ def verify_pkce_challenge(code_verifier: str, code_challenge: str) -> bool:
     return hmac.compare_digest(calculated, code_challenge)
 
 
-def create_pkce_auth_state(provider: str, redirect_uri: str) -> Dict[str, str]:
+def create_pkce_auth_state(provider: str, redirect_uri: str) -> dict[str, str]:
     """Generates state token and PKCE pair for an OAuth login flow."""
     pkce = generate_pkce_pair()
     state = secrets.token_hex(16)
@@ -112,7 +111,7 @@ def create_pkce_auth_state(provider: str, redirect_uri: str) -> Dict[str, str]:
     }
 
 
-def pop_pkce_state(state: str) -> Optional[Dict[str, Any]]:
+def pop_pkce_state(state: str) -> dict[str, Any] | None:
     """Retrieves and removes state from PKCE state store if valid and unexpired."""
     entry = _PKCE_STATES.pop(state, None)
     if not entry:
@@ -134,7 +133,7 @@ def _b64_url_decode(data: str) -> bytes:
     return base64.urlsafe_b64decode(data + padding)
 
 
-def create_jwt_token(payload: Dict[str, Any], expires_in_seconds: int = _ACCESS_TOKEN_EXPIRE_MINUTES * 60) -> str:
+def create_jwt_token(payload: dict[str, Any], expires_in_seconds: int = _ACCESS_TOKEN_EXPIRE_MINUTES * 60) -> str:
     """Creates a signed HS256 JWT access or refresh token."""
     now = int(time.time())
     token_payload = payload.copy()
@@ -149,14 +148,14 @@ def create_jwt_token(payload: Dict[str, Any], expires_in_seconds: int = _ACCESS_
     header_b64 = _b64_url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
     payload_b64 = _b64_url_encode(json.dumps(token_payload, separators=(",", ":")).encode("utf-8"))
     
-    signing_input = f"{header_b64}.{payload_b64}".encode("utf-8")
+    signing_input = f"{header_b64}.{payload_b64}".encode()
     signature = hmac.new(_JWT_SECRET.encode("utf-8"), signing_input, hashlib.sha256).digest()
     sig_b64 = _b64_url_encode(signature)
     
     return f"{header_b64}.{payload_b64}.{sig_b64}"
 
 
-def decode_jwt_token(token: str) -> Optional[Dict[str, Any]]:
+def decode_jwt_token(token: str) -> dict[str, Any] | None:
     """Decodes and validates a signed HS256 JWT token."""
     if _HAS_PYJWT:
         try:
@@ -170,7 +169,7 @@ def decode_jwt_token(token: str) -> Optional[Dict[str, Any]]:
         return None
         
     header_b64, payload_b64, sig_b64 = parts
-    signing_input = f"{header_b64}.{payload_b64}".encode("utf-8")
+    signing_input = f"{header_b64}.{payload_b64}".encode()
     expected_sig = hmac.new(_JWT_SECRET.encode("utf-8"), signing_input, hashlib.sha256).digest()
     
     try:
@@ -194,7 +193,7 @@ def decode_jwt_token(token: str) -> Optional[Dict[str, Any]]:
 # ---------------------------------------------------------------------------
 # Encrypted Service Token Vault Helpers
 # ---------------------------------------------------------------------------
-def save_oauth_tokens(service_name: str, token_data: Dict[str, Any], user_id: str = "default_user") -> bool:
+def save_oauth_tokens(service_name: str, token_data: dict[str, Any], user_id: str = "default_user") -> bool:
     """Saves encrypted OAuth service tokens into the security vault."""
     vault_key = f"OAUTH_TOKEN_{user_id.upper()}_{service_name.upper()}"
     store_data = {
@@ -229,7 +228,7 @@ def get_oauth_client_id(provider: str) -> str:
 
 
 
-def get_oauth_tokens(service_name: str, user_id: str = "default_user") -> Optional[Dict[str, Any]]:
+def get_oauth_tokens(service_name: str, user_id: str = "default_user") -> dict[str, Any] | None:
     """Retrieves decrypted OAuth service tokens from security vault."""
     vault_key = f"OAUTH_TOKEN_{user_id.upper()}_{service_name.upper()}"
     raw = get_secret(vault_key, "DEFAULT_VAULT_PASS")
@@ -258,7 +257,7 @@ def delete_oauth_tokens(service_name: str, user_id: str = "default_user") -> boo
 
 
 
-def refresh_expired_tokens(user_id: str = "default_user") -> Dict[str, bool]:
+def refresh_expired_tokens(user_id: str = "default_user") -> dict[str, bool]:
     """
     Background Token Auto-Rotator (SEC-26).
     Checks stored service tokens and flags any requiring renewal.

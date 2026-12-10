@@ -1,9 +1,11 @@
 import logging
-import time
 import threading
-from typing import Optional
+import time
+
 import pyperclip
+
 from database import add_clipboard_history
+
 
 def sanitize_clipboard_poison(text: str) -> tuple[str, bool]:
     """Scans and strips prompt injection poison signatures from clipboard text (SEC-16)."""
@@ -59,7 +61,7 @@ class ClipboardWatcher(threading.Thread):
         self.running = False
 
 # Global watcher instance
-_watcher: Optional[ClipboardWatcher] = None
+_watcher: ClipboardWatcher | None = None
 
 def start_clipboard_monitoring():
     global _watcher

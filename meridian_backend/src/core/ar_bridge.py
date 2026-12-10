@@ -6,9 +6,9 @@ store (register/list/unregister/push). All state lives there so headsets
 registered via the API and via tools are visible in both places.
 """
 
-import time
 import logging
-from typing import List, Dict, Any, Optional
+import time
+from typing import Any
 
 from src.core import perception as _perception
 
@@ -23,11 +23,11 @@ def _normalize_device_type(device_type: str) -> str:
     return device_type
 
 
-def list_ar_headsets() -> List[Dict[str, Any]]:
+def list_ar_headsets() -> list[dict[str, Any]]:
     return _perception.list_ar_headsets()
 
 
-def register_ar_headset(device_id: str, device_type: str = "XREAL Air") -> Dict[str, Any]:
+def register_ar_headset(device_id: str, device_type: str = "XREAL Air") -> dict[str, Any]:
     return _perception.register_ar_headset(device_id, _normalize_device_type(device_type))
 
 
@@ -37,15 +37,15 @@ def unregister_ar_headset(device_id: str) -> bool:
 
 def push_ar_hud_payload(
     device_id: str, title: str, text: str, hud_position: str = "top_right"
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     return _perception.push_ar_hud_payload(device_id, title, text, hud_position)
 
 
 def generate_hud_frame(
     status_summary: str = "System Online",
-    alerts: Optional[List[str]] = None,
-    active_task: Optional[str] = "Idle",
-) -> Dict[str, Any]:
+    alerts: list[str] | None = None,
+    active_task: str | None = "Idle",
+) -> dict[str, Any]:
     return {
         "hud_version": "1.0",
         "timestamp": time.time(),

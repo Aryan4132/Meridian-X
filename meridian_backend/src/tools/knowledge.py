@@ -1,8 +1,10 @@
 import time
-from typing import List, Dict, Any, Optional
+from typing import Any
+
 from database import get_mongo_db
 
-def kg_add_entity(name: str, type: str, attributes: Dict[str, Any] = None) -> str:
+
+def kg_add_entity(name: str, type: str, attributes: dict[str, Any] = None) -> str:
     """Upsert an entity node into the MongoDB knowledge graph."""
     db = get_mongo_db()
     if db is None:

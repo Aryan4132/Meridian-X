@@ -4,14 +4,14 @@ Deploys honeypot canary files in critical user paths, records baseline SHA-256 h
 and detects mass modification/rename/encryption tripwires to trigger instant process quarantine.
 """
 
-import os
 import hashlib
 import logging
-from typing import Dict, List, Any, Optional
+import os
+from typing import Any
 
 logger = logging.getLogger("meridian_fim_sentinel")
 
-_CANARY_REGISTRY: Dict[str, str] = {} # {path: sha256_hash}
+_CANARY_REGISTRY: dict[str, str] = {} # {path: sha256_hash}
 _CANARY_FILENAMES = [
     ".meridian_canary_financial_data.xlsx",
     ".meridian_canary_passwords_backup.kdbx",
@@ -19,7 +19,7 @@ _CANARY_FILENAMES = [
 ]
 _CANARY_CONTENT = b"CRITICAL_SYSTEM_CANARY_HONEYPOT_DATA_MERIDIAN_X_SEC_31_DO_NOT_MODIFY"
 
-def _compute_sha256(path: str) -> Optional[str]:
+def _compute_sha256(path: str) -> str | None:
     """Computes SHA-256 hash of a file."""
     if not os.path.exists(path):
         return None
@@ -32,7 +32,7 @@ def _compute_sha256(path: str) -> Optional[str]:
     except Exception:
         return None
 
-def deploy_canaries(target_directories: Optional[List[str]] = None) -> List[str]:
+def deploy_canaries(target_directories: list[str] | None = None) -> list[str]:
     """
     Deploys honey-pot canary files into specified directories or default workspace roots.
     Records baseline SHA-256 hashes in memory registry.
@@ -71,7 +71,7 @@ def deploy_canaries(target_directories: Optional[List[str]] = None) -> List[str]
     logger.info(f"[FIM Sentinel] Deployed {len(deployed)} ransomware canary files.")
     return deployed
 
-def check_canaries() -> Dict[str, Any]:
+def check_canaries() -> dict[str, Any]:
     """
     Scans all registered canary files.
     If hash mismatch, file rename, or file deletion is detected:
@@ -125,6 +125,6 @@ def check_canaries() -> Dict[str, Any]:
         "total_canaries_checked": len(_CANARY_REGISTRY)
     }
 
-def get_canary_registry() -> Dict[str, str]:
+def get_canary_registry() -> dict[str, str]:
     """Returns copy of active canary baseline registry."""
     return dict(_CANARY_REGISTRY)

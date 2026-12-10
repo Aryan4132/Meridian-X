@@ -9,7 +9,6 @@ fabricated "0 processes" verdict.
 """
 
 import time
-from typing import Dict, Any, List
 
 _FLAG_KEYWORDS = (
     "camera", "webcam", "obs", "zoom", "teams", "meet", "skype",
@@ -23,7 +22,7 @@ def audit_camera_mic_access() -> str:
     Scan running processes for camera/microphone-indicative names and report.
     """
     total = 0
-    suspects: List[str] = []
+    suspects: list[str] = []
     scan_error = ""
     try:
         import psutil

@@ -3,20 +3,19 @@ graph_rag.py — Codebase Symbol AST Graph & Memory RAG (BK-13)
 Parses code symbol relationships (functions, classes, imports) and provides memory consolidation.
 """
 
-import os
 import ast
-import json
+import os
 import time
-from typing import Dict, Any, List, Set, Optional
+from typing import Any
 
 
 class CodebaseASTGraph:
     """Parses Python AST code symbols and maintains relationship graph."""
 
-    def __init__(self, workspace_path: Optional[str] = None):
+    def __init__(self, workspace_path: str | None = None):
         self.workspace_path = workspace_path or os.getcwd()
-        self.symbols: Dict[str, Dict[str, Any]] = {}
-        self.edges: List[Dict[str, str]] = []
+        self.symbols: dict[str, dict[str, Any]] = {}
+        self.edges: list[dict[str, str]] = []
 
     def index_python_file(self, file_path: str) -> bool:
         """Parses a Python file's AST and extracts defined classes, functions, and imports."""
@@ -24,7 +23,7 @@ class CodebaseASTGraph:
             return False
 
         try:
-            with open(file_path, "r", encoding="utf-8") as f:
+            with open(file_path, encoding="utf-8") as f:
                 code = f.read()
 
             tree = ast.parse(code, filename=file_path)
@@ -53,7 +52,7 @@ class CodebaseASTGraph:
             print(f"[AST Graph] Error parsing {file_path}: {e}")
             return False
 
-    def query_symbol(self, query: str) -> List[Dict[str, Any]]:
+    def query_symbol(self, query: str) -> list[dict[str, Any]]:
         """Queries indexed AST symbols matching query string."""
         results = []
         q_lower = query.lower()
@@ -62,7 +61,7 @@ class CodebaseASTGraph:
                 results.append(sym_data)
         return results
 
-def scan_codebase_tech_debt_radar(workspace_path: Optional[str] = None) -> Dict[str, Any]:
+def scan_codebase_tech_debt_radar(workspace_path: str | None = None) -> dict[str, Any]:
     """Scans project ASTs for dead code, over-engineered modules, and tech-debt smells (DEV-03)."""
     radar_report = {
         "status": "healthy",
@@ -74,7 +73,7 @@ def scan_codebase_tech_debt_radar(workspace_path: Optional[str] = None) -> Dict[
     log_sensitive_action("TECH_DEBT_RADAR", "scan_codebase_tech_debt_radar", radar_report, "SUCCESS")
     return radar_report
 
-    def run_sleep_cycle_consolidation(self) -> Dict[str, Any]:
+    def run_sleep_cycle_consolidation(self) -> dict[str, Any]:
         """Consolidates episodic memory entities and trims obsolete cache entries."""
         print("[AST Graph RAG] Running sleep cycle memory consolidation...")
         return {

@@ -1,14 +1,14 @@
-import os
-import sys
 import logging
-import asyncio
+import os
+from collections.abc import AsyncGenerator
+from typing import Any
+
 import httpx
-from typing import Dict, Any, List, AsyncGenerator, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 
-QUANTIZATION_PRESETS: Dict[str, Dict[str, Any]] = {
+QUANTIZATION_PRESETS: dict[str, dict[str, Any]] = {
     "Q4_K_M": {
         "name": "Q4_K_M",
         "description": "4-bit quantization with medium precision (Recommended balanced option)",
@@ -61,14 +61,14 @@ class LocalModelConfig(BaseModel):
 class LocalModelManager:
     """Manages local model discovery, quantization profiling, VRAM estimation, model pulling, and active settings."""
 
-    def __init__(self, ollama_base_url: Optional[str] = None):
+    def __init__(self, ollama_base_url: str | None = None):
         self.ollama_base_url = ollama_base_url or os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
         if not self.ollama_base_url.startswith("http://") and not self.ollama_base_url.startswith("https://"):
             self.ollama_base_url = f"http://{self.ollama_base_url}"
         from database import get_brain_model
         self.active_config: LocalModelConfig = LocalModelConfig(model_name=get_brain_model())
 
-    def estimate_resource_requirements(self, param_count_b: float, quant_name: str) -> Dict[str, Any]:
+    def estimate_resource_requirements(self, param_count_b: float, quant_name: str) -> dict[str, Any]:
         """Estimate VRAM/RAM required for model given parameter count (in Billions) and quantization level."""
         preset = QUANTIZATION_PRESETS.get(quant_name.upper(), QUANTIZATION_PRESETS["Q4_K_M"])
         bpw = preset["bits_per_weight"]
@@ -89,9 +89,9 @@ class LocalModelManager:
             "recommended_gpu_layers": -1 if total_vram_required <= 8.0 else 24
         }
 
-    async def list_models(self) -> Dict[str, Any]:
+    async def list_models(self) -> dict[str, Any]:
         """Fetch list of local models with quantization & resource metadata."""
-        models: List[Dict[str, Any]] = []
+        models: list[dict[str, Any]] = []
         status = "offline"
 
         try:
@@ -127,7 +127,7 @@ class LocalModelManager:
             "quantization_presets": list(QUANTIZATION_PRESETS.values())
         }
 
-    async def pull_model_stream(self, model_name: str, quantization: Optional[str] = None) -> AsyncGenerator[Dict[str, Any], None]:
+    async def pull_model_stream(self, model_name: str, quantization: str | None = None) -> AsyncGenerator[dict[str, Any], None]:
         """Stream progress while pulling model from local repository."""
         target_name = model_name
         if quantization and not (":" in model_name and quantization.lower() in model_name.lower()):

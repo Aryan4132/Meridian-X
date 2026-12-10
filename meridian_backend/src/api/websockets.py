@@ -1,12 +1,10 @@
 """Meridian-X WebSocket & API Documentation Endpoints."""
 
-import os
+import asyncio
 import json
 import time
-import asyncio
-from typing import Optional
+
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse
 from fastapi.openapi.docs import get_swagger_ui_html, get_swagger_ui_oauth2_redirect_html
 
 router = APIRouter(tags=["websockets"])
@@ -14,12 +12,14 @@ router = APIRouter(tags=["websockets"])
 
 @router.websocket("/ws")
 @router.websocket("/api/ws/mobile")
-async def mobile_websocket_endpoint(websocket: WebSocket, device_id: Optional[str] = None):
+async def mobile_websocket_endpoint(websocket: WebSocket, device_id: str | None = None):
     """MOB-01: Full-Duplex WebSocket bridge between mobile app (Tauri v2 Android) and backend."""
-    from src.core.mobile_bridge import (
-        mobile_manager, verify_mobile_ws_token, is_streaming_request,
-    )
     from src.core.auth import is_websocket_authorized
+    from src.core.mobile_bridge import (
+        is_streaming_request,
+        mobile_manager,
+        verify_mobile_ws_token,
+    )
     if not (is_websocket_authorized(websocket) or verify_mobile_ws_token(websocket.query_params.get("token"))):
         await websocket.accept()
         await websocket.send_text(json.dumps({

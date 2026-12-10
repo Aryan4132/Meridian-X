@@ -11,7 +11,6 @@ and ``llm_provider`` lazily inside functions to avoid a circular import.
 import asyncio
 import logging
 import os
-from typing import Dict, List, Optional
 
 from src.core.llm_auth import get_api_key, scan_and_redact_secrets
 
@@ -19,9 +18,9 @@ logger = logging.getLogger("meridian_llm_provider")
 
 
 async def call_llm(
-    messages: List[Dict[str, str]],
-    provider: Optional[str] = None,
-    model: Optional[str] = None,
+    messages: list[dict[str, str]],
+    provider: str | None = None,
+    model: str | None = None,
     temperature: float = 0.7
 ) -> str:
     """
@@ -106,9 +105,9 @@ async def call_llm(
 
 
 def call_llm_sync(
-    messages: List[Dict[str, str]],
-    provider: Optional[str] = None,
-    model: Optional[str] = None,
+    messages: list[dict[str, str]],
+    provider: str | None = None,
+    model: str | None = None,
     temperature: float = 0.7
 ) -> str:
     """

@@ -1,11 +1,12 @@
+import json
 import logging
 import os
-import json
-import time
 import threading
-from typing import Optional, Dict, Any, Tuple, TypedDict
+import time
+from typing import Any, TypedDict
 
-from src.db.connection import get_db_cursor, get_sqlite_conn, get_mongo_db
+from src.db.connection import get_db_cursor, get_mongo_db, get_sqlite_conn
+
 
 class UserProfile(TypedDict, total=False):
     meridian_model: str
@@ -15,24 +16,93 @@ class UserProfile(TypedDict, total=False):
     wakeword_model_filename: str
     custom_directives: str
 
-_user_profile_cache: Dict[str, Tuple[Any, float]] = {}
+_user_profile_cache: dict[str, tuple[Any, float]] = {}
 _user_profile_lock = threading.RLock()
 _PROFILE_CACHE_TTL = 30.0
 
 _SENSITIVE_PROFILE_MARKERS = (
     "password", "secret", "token", "api_key", "apikey", "private_key",
-    "credential", "passphrase",
+    "credential", "passphrase", "mongodb_uri",
 )
+
+SECRET_PROFILE_KEYS = frozenset({
+    "groq_key", "openrouter_key", "mistral_key", "openai_key",
+    "anthropic_key", "gemini_key", "deepseek_key", "tavily_key",
+    "custom_llm_api_key", "elevenlabs_key", "deepgram_key",
+    "discord_token", "telegram_token", "smtp_password", "mongodb_uri",
+})
+
+ENV_KEY_MAP = {
+    "ollama_host": "OLLAMA_HOST",
+    "groq_key": "GROQ_API_KEY",
+    "openrouter_key": "OPENROUTER_API_KEY",
+    "mistral_key": "MISTRAL_API_KEY",
+    "openai_key": "OPENAI_API_KEY",
+    "anthropic_key": "ANTHROPIC_API_KEY",
+    "gemini_key": "GEMINI_API_KEY",
+    "deepseek_key": "DEEPSEEK_API_KEY",
+    "tavily_key": "TAVILY_API_KEY",
+    "custom_llm_api_key": "CUSTOM_LLM_API_KEY",
+    "discord_token": "DISCORD_BOT_TOKEN",
+    "telegram_token": "TELEGRAM_BOT_TOKEN",
+    "telegram_chat_id": "TELEGRAM_CHAT_ID",
+    "whatsapp_phone": "WHATSAPP_PHONE",
+    "meridian_provider": "MERIDIAN_PROVIDER",
+    "meridian_model": "MERIDIAN_MODEL",
+    "meridian_vision_model": "MERIDIAN_VISION_MODEL",
+    "meridian_auditor_model": "MERIDIAN_AUDITOR_MODEL",
+    "embedding_model": "EMBEDDING_MODEL",
+    "meridian_voice": "MERIDIAN_VOICE",
+    "wakeword_threshold": "WAKEWORD_THRESHOLD",
+    "wakeword_model_filename": "WAKEWORD_MODEL_FILENAME",
+    "wakeword_phrase": "WAKEWORD_PHRASE",
+    "stt_model_size": "STT_MODEL_SIZE",
+    "stt_silence_timeout": "STT_SILENCE_TIMEOUT",
+    "stt_vad_threshold": "STT_VAD_THRESHOLD",
+    "stt_max_duration": "STT_MAX_DURATION",
+    "browser_viewport_width": "BROWSER_VIEWPORT_WIDTH",
+    "browser_viewport_height": "BROWSER_VIEWPORT_HEIGHT",
+    "cpu_warn_threshold": "CPU_WARN_THRESHOLD",
+    "ram_warn_threshold": "RAM_WARN_THRESHOLD",
+    "disk_warn_threshold": "DISK_WARN_THRESHOLD",
+    "distraction_sites": "DISTRACTION_SITES",
+    "smtp_server": "SMTP_SERVER",
+    "smtp_port": "SMTP_PORT",
+    "smtp_email": "SMTP_EMAIL",
+    "smtp_password": "SMTP_PASSWORD",
+    "imap_server": "IMAP_SERVER",
+    "mongodb_uri": "MONGODB_URI",
+    "meridian_log_level": "MERIDIAN_LOG_LEVEL",
+}
+
+MASKED_SECRET_SENTINEL = "••••••••"
 
 def _is_sensitive_profile_key(key: str) -> bool:
     k = (key or "").lower()
-    return any(marker in k for marker in _SENSITIVE_PROFILE_MARKERS)
+    return (
+        k in SECRET_PROFILE_KEYS
+        or k.endswith("_key")
+        or any(marker in k for marker in _SENSITIVE_PROFILE_MARKERS)
+    )
+
+def is_sensitive_profile_key(key: str) -> bool:
+    return _is_sensitive_profile_key(key)
+
+def mask_secret(value: Any) -> str:
+    if value is None or value == "":
+        return ""
+    return MASKED_SECRET_SENTINEL
+
+def is_masked_secret(value: Any) -> bool:
+    return isinstance(value, str) and value.strip().startswith("••••")
 
 def _profile_cipher():
     try:
         import base64 as _b64
         import hashlib as _hashlib
+
         from cryptography.fernet import Fernet
+
         from src.core.vault import get_vault_passphrase
         digest = _hashlib.sha256(get_vault_passphrase().encode("utf-8")).digest()
         return Fernet(_b64.urlsafe_b64encode(digest))
@@ -102,7 +172,7 @@ def save_user_profile(key: str, value: Any):
         except Exception as e:
             print("[MongoDB User Profile] Save failed:", e)
 
-def get_user_profile(key: Optional[str] = None) -> Any:
+def get_user_profile(key: str | None = None) -> Any:
     """Retrieves single user profile value by key, or dictionary of all preferences if key is None."""
     if key is None:
         conn = None
@@ -284,36 +354,6 @@ def get_vision_model() -> str:
 def load_db_keys_to_env():
     """Automatically loads configuration settings from database profile into environment variables."""
     try:
-        ENV_KEY_MAP = {
-            "ollama_host": "OLLAMA_HOST",
-            "openai_key": "OPENAI_API_KEY",
-            "anthropic_key": "ANTHROPIC_API_KEY",
-            "gemini_key": "GEMINI_API_KEY",
-            "deepseek_key": "DEEPSEEK_API_KEY",
-            "tavily_key": "TAVILY_API_KEY",
-            "discord_token": "DISCORD_BOT_TOKEN",
-            "telegram_token": "TELEGRAM_BOT_TOKEN",
-            "telegram_chat_id": "TELEGRAM_CHAT_ID",
-            "whatsapp_phone": "WHATSAPP_PHONE",
-            "meridian_provider": "MERIDIAN_PROVIDER",
-            "meridian_model": "MERIDIAN_MODEL",
-            "meridian_vision_model": "MERIDIAN_VISION_MODEL",
-            "meridian_auditor_model": "MERIDIAN_AUDITOR_MODEL",
-            "meridian_voice": "MERIDIAN_VOICE",
-            "wakeword_threshold": "WAKEWORD_THRESHOLD",
-            "wakeword_model_filename": "WAKEWORD_MODEL_FILENAME",
-            "wakeword_phrase": "WAKEWORD_PHRASE",
-            "stt_model_size": "STT_MODEL_SIZE",
-            "stt_silence_timeout": "STT_SILENCE_TIMEOUT",
-            "stt_vad_threshold": "STT_VAD_THRESHOLD",
-            "stt_max_duration": "STT_MAX_DURATION",
-            "browser_viewport_width": "BROWSER_VIEWPORT_WIDTH",
-            "browser_viewport_height": "BROWSER_VIEWPORT_HEIGHT",
-            "cpu_warn_threshold": "CPU_WARN_THRESHOLD",
-            "ram_warn_threshold": "RAM_WARN_THRESHOLD",
-            "disk_warn_threshold": "DISK_WARN_THRESHOLD",
-            "distraction_sites": "DISTRACTION_SITES",
-        }
         for profile_key, env_key in ENV_KEY_MAP.items():
             if not os.environ.get(env_key):
                 val = get_user_profile(profile_key)

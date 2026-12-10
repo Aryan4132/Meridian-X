@@ -1,13 +1,13 @@
+import json
 import logging
 import os
 import socket
 import threading
-import json
 import time
-import hashlib
-from typing import List, Dict, Any, Set, Tuple
+from typing import Any
+
 try:
-    from database import get_mongo_db, db, get_sqlite_conn
+    from database import db, get_mongo_db, get_sqlite_conn
 except ImportError:
     get_mongo_db = None  # type: ignore
     db = None  # type: ignore
@@ -19,38 +19,39 @@ UDP_DISCOVERY_PORT = 8010
 _server_running = False
 
 try:
-    from zeroconf import Zeroconf, ServiceInfo, ServiceBrowser  # type: ignore
+    from zeroconf import ServiceBrowser, ServiceInfo, Zeroconf  # type: ignore
     ZEROCONF_AVAILABLE = True
 except ImportError:
     ZEROCONF_AVAILABLE = False
 
 
 
-from src.core.p2p_discovery import MeridianZeroconfListener  # noqa: F401 (re-export)
 from src.core.p2p_crypto import (  # noqa: F401 (re-export)
+    _bootstrap_p2p_token,
     _decrypt_payload,
     _encrypt_payload,
-    _bootstrap_p2p_token,
     authenticate_p2p_peer_challenge,
     respond_p2p_peer_challenge,
 )
+from src.core.p2p_discovery import MeridianZeroconfListener  # noqa: F401 (re-export)
 from src.core.p2p_pairing import (  # noqa: F401 (re-export)
     get_manual_pairing_info,
     verify_mobile_pairing_secret,
 )
 
+
 class P2PSyncNode:
-    def __init__(self, host="0.0.0.0", port=P2P_PORT):
-        self.host = host
+    def __init__(self, host=None, port=P2P_PORT):
+        self.host = host or os.environ.get("MERIDIAN_BIND_HOST", "127.0.0.1")
         self.port = port
-        self.peers: Set[Tuple[str, int]] = set()
+        self.peers: set[tuple[str, int]] = set()
         self.lock = threading.Lock()
         self.tcp_socket = None
         self.udp_socket = None
         self.zeroconf = None
         self.service_info = None
         # Health ping failure counts: {(ip, port): fail_count}
-        self._fail_counts: Dict[Tuple[str, int], int] = {}
+        self._fail_counts: dict[tuple[str, int], int] = {}
         self._init_peers_table()
 
 
@@ -245,7 +246,7 @@ class P2PSyncNode:
             if first.startswith(b"MERIDIAN_CHALLENGE:"):
                 nonce = first.split(b":", 1)[1].decode("utf-8", errors="replace").strip()
                 resp = respond_p2p_peer_challenge(nonce)
-                conn.sendall(f"MERIDIAN_AUTH:{resp}\n".encode("utf-8"))
+                conn.sendall(f"MERIDIAN_AUTH:{resp}\n".encode())
                 return
 
             chunks = [first]
@@ -337,7 +338,7 @@ class P2PSyncNode:
             time.sleep(10)  # Broadcast every 10 seconds
         s.close()
 
-    def _merge_peer_state(self, peer_data: Dict[str, Any]) -> Dict[str, Any]:
+    def _merge_peer_state(self, peer_data: dict[str, Any]) -> dict[str, Any]:
         """Merges incoming peer items into local Turbovec caches and MongoDB KG."""
         merged_facts = 0
         merged_caches = 0

@@ -4,9 +4,9 @@ Measures LLM TTFT/throughput speeds and monitors system thermal/RAM limits.
 """
 
 import time
-import os
+from typing import Any
+
 import psutil
-from typing import Dict, Any, Optional
 
 
 class HardwareGovernor:
@@ -16,7 +16,7 @@ class HardwareGovernor:
         self.ram_limit_pct = ram_limit_pct
         self.cpu_limit_pct = cpu_limit_pct
 
-    def probe_model_benchmark(self, model_name: str = "") -> Dict[str, Any]:
+    def probe_model_benchmark(self, model_name: str = "") -> dict[str, Any]:
         """
         #4 FIX: Runs a real timed probe query to measure actual model TTFT and tokens-per-second.
         Previously returned hardcoded constants (ttft_ms=120, tps=42.5) which made the model
@@ -28,6 +28,7 @@ class HardwareGovernor:
         status = "unknown"
         try:
             import ollama
+
             from src.core.llm_provider import get_ollama_host
             host = get_ollama_host()
             client = ollama.Client(host=host)
@@ -62,7 +63,7 @@ class HardwareGovernor:
             "status": status
         }
 
-    def check_system_governance(self) -> Dict[str, Any]:
+    def check_system_governance(self) -> dict[str, Any]:
         """Checks system CPU, RAM, and disk utilization against governor safety thresholds."""
         cpu_usage = psutil.cpu_percent(interval=0.1)
         mem_info = psutil.virtual_memory()
@@ -77,7 +78,7 @@ class HardwareGovernor:
             "recommendation": "Throttle active model context window" if is_throttled else "Normal operation"
         }
 
-def switch_power_thermal_profile(mode: str = "balanced") -> Dict[str, Any]:
+def switch_power_thermal_profile(mode: str = "balanced") -> dict[str, Any]:
     """Adjusts CPU/GPU power profiles, FPS caps, and thermal targets (GAM-02)."""
     valid_modes = {"gaming": {"fps_cap": 144, "power": "high_performance"},
                    "compiling": {"fps_cap": 60, "power": "turbo"},

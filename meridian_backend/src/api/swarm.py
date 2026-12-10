@@ -1,10 +1,10 @@
+import asyncio
+import json
+import logging
 import os
 import re
-import json
 import socket
-import logging
-import asyncio
-from typing import Optional, List, Dict, Any
+
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -18,18 +18,18 @@ class VerifyPairingRequest(BaseModel):
 
 class LobbyDebateRequest(BaseModel):
     prompt: str
-    model_routes: Optional[Dict[str, str]] = None
+    model_routes: dict[str, str] | None = None
 
 class SwarmAutoFixRequest(BaseModel):
-    target_path: Optional[str] = None
+    target_path: str | None = None
 
 class ProactiveNotifyRequest(BaseModel):
     title: str
     message: str
-    priority: Optional[str] = "medium"
-    category: Optional[str] = "general"
-    action_hint: Optional[str] = None
-    mascot_state: Optional[str] = "default"
+    priority: str | None = "medium"
+    category: str | None = "general"
+    action_hint: str | None = None
+    mascot_state: str | None = "default"
 
 @router.get("/api/swarm/stream")
 async def swarm_stream():
@@ -68,7 +68,7 @@ async def proactive_stream():
 
 @router.get("/api/p2p/status")
 def get_p2p_status():
-    from src.core.p2p import p2p_node, _server_running
+    from src.core.p2p import _server_running, p2p_node
     return {
         "active": _server_running,
         "host": p2p_node.host,
@@ -80,7 +80,7 @@ def get_p2p_status():
 
 @router.post("/api/p2p/sync")
 def post_p2p_sync():
-    from src.core.p2p import p2p_node, _server_running
+    from src.core.p2p import _server_running, p2p_node
     if not _server_running:
         raise HTTPException(status_code=400, detail="P2P Sync server is not active.")
     try:
@@ -91,7 +91,7 @@ def post_p2p_sync():
 
 @router.post("/api/p2p/toggle")
 def post_p2p_toggle():
-    from src.core.p2p import p2p_node, _server_running
+    from src.core.p2p import _server_running, p2p_node
     try:
         if _server_running:
             msg = p2p_node.stop()
@@ -132,7 +132,6 @@ def post_verify_pairing(req: VerifyPairingRequest):
 @router.post("/api/lobby/debate")
 async def lobby_debate(request: LobbyDebateRequest):
     try:
-        from database import get_brain_model, get_user_profile
         from src.core.swarm import resolve_role_model_and_provider
 
         routes = request.model_routes or {}
@@ -225,7 +224,7 @@ async def lobby_debate(request: LobbyDebateRequest):
         raise HTTPException(status_code=500, detail=f"Lobby debate failed: {str(e)}")
 
 @router.post("/api/swarm/auto-fix")
-async def api_swarm_auto_fix(req: Optional[SwarmAutoFixRequest] = None):
+async def api_swarm_auto_fix(req: SwarmAutoFixRequest | None = None):
     """DEV-01: Triggers Autonomous Background Bug Fixer & Auto-PR Agent."""
     try:
         from src.core.swarm import AutonomousBugFixer

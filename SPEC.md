@@ -1182,3 +1182,188 @@ Split oversized backend modules (>1,000 lines) into modular subpackages with pur
 
 
 
+---
+
+## Sub-Spec: Security, Network & Repo Hygiene Hardening
+
+### Objectives
+
+1. **Profile Secret Protection & Plaintext `.env` Elimination**:
+   - Encrypt all sensitive profile keys (`*_key`, `*_token`, `*_password`, `mongodb_uri`, `custom_llm_api_key`) at rest in `src/db/profile.py`.
+   - Never return raw secrets from `GET /api/profile/all` or `GET /api/profile/get`; return redacted masks (`"••••••••"` or `sk-••••1234`) plus configured flags, and ignore masked sentinel values in `POST /api/profile/save` so unrelated settings saves never clobber stored secrets.
+   - Stop persisting secret keys (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `MISTRAL_API_KEY`, `TAVILY_API_KEY`, `DISCORD_BOT_TOKEN`, `TELEGRAM_BOT_TOKEN`, `SMTP_PASSWORD`, `MONGODB_URI`, `CUSTOM_LLM_API_KEY`) to plaintext `.env` in `profile_save` and `sync_model_settings`; keep secrets in encrypted SQLite profile + in-memory `os.environ`.
+   - Update `Settings.tsx` and `SetupWizard.tsx` to stop writing raw secrets to `localStorage` and safely handle masked values on save.
+   - Redact `MONGODB_URI` in `/api/system/diagnostics` (`src/api/system.py`).
+2. **Loopback-by-Default & CORS Hardening**:
+   - Change `main.py` default bind host from `0.0.0.0` to `127.0.0.1` (`MERIDIAN_BIND_HOST` opt-in for LAN).
+   - Change `meridian_backend/mobile_bridge_service.py` default bind host to `127.0.0.1` (`MERIDIAN_BRIDGE_BIND_HOST` / `MERIDIAN_BIND_HOST` opt-in) and replace wildcard `allow_origins=["*"]` with explicit local/Tauri origins (overridable via `MERIDIAN_BRIDGE_CORS_ORIGINS`).
+3. **Keystore Password & Port-Kill Safety**:
+   - Remove hardcoded `meridian123` from `build_mobile.py`; require `MERIDIAN_KEYSTORE_PASS` / `MERIDIAN_KEY_PASS` env vars or interactive `getpass` prompt (or cryptographically random generation) when generating keystores.
+   - Guard `ensure_port_available()` in `src/api/deps.py` so it only terminates confirmed Meridian backend processes (or when `MERIDIAN_AUTO_KILL_PORT=1` is set), never blindly killing unrelated processes on port 4132.
+4. **Config Deduplication & Repo Hygiene**:
+   - Deduplicate `ENV_KEY_MAP` into `src/api/deps.py` (with explicit `SECRET_PROFILE_KEYS`) and reuse across `src/api/profile.py` and `src/db/profile.py`.
+   - Remove scratch/toy artifacts (`meridian_email_identity.md`, `setup_db.py`, `generated_repos/attention_is_all_you_need__transformer_/`, duplicate `docs/notes/context.md`).
+   - Replace hardcoded `C:\Users\aryan\...` / `c:/Users/aryan/...` paths in `meridian_backend/api.spec`, `PROJECT_CONTEXT.md`, `meridian_extension/README.md`, and `docs/MARKETING_PLAYBOOK.md` with portable relative paths.
+   - Fix `CHANGELOG.md` SemVer ordering so `v0.1.8` is not followed by a lower-dated `v1.0.0` header.
+
+### Success Criteria
+
+- [x] `GET /api/profile/all` and `GET /api/profile/get` never expose raw secret strings; `POST /api/profile/save` ignores masked placeholders and never writes secrets to `.env`.
+- [x] `main.py` and `mobile_bridge_service.py` default to `127.0.0.1`; bridge CORS defaults to explicit local origins.
+- [x] `build_mobile.py` contains zero hardcoded keystore passwords.
+- [x] `ensure_port_available` refuses to kill non-Meridian processes by default.
+- [x] Scratch files and hardcoded user paths removed; `CHANGELOG.md` follows monotonic SemVer.
+- [x] Pytest suite and `meridian_frontend` `tsc --noEmit` + `npm run build` pass.
+
+---
+
+## Sub-Spec: Codebase Consolidation, Clutter Removal & Frontend Chunk Split
+
+### Objectives
+
+1. **Workspace Clutter & Stale Artifact Removal**:
+   - Remove empty directories (`src/`, `agent/`, `meridian_backend/meridian_backend/`, `dummy_test_data_dir/`, `test_logging_dir/`, `temp_tools/`), stale test runtime directories (`test_database_dir/`, `test_tools_dir/`), and `docs/MARKETING_PLAYBOOK.md`.
+2. **Backend Deduplication & Safety Polish**:
+   - Centralize `normalize_ollama_host(host: Optional[str]) -> str`, `LOCAL_LOOPBACK_HOSTS`, and `is_local_loopback_host(host: Optional[str]) -> bool` inside `src/core/config.py`, removing duplicate copies across `src/db/embeddings.py`, `src/core/llm_auth.py`, `src/api/models_mgmt.py`, `src/core/llm_provider.py`, and `src/core/loop_stream.py`.
+   - Fix `shell=True` with argument list in `src/core/workspace_orchestrator.py` (`shell=False`).
+   - Change `P2PSyncNode.__init__` in `src/core/p2p.py` to default `host` to `os.environ.get("MERIDIAN_BIND_HOST", "127.0.0.1")`.
+3. **Frontend Code-Splitting Fix**:
+   - Extract `MascotCharacter` into `meridian_frontend/src/components/MascotCharacter.tsx` and update `Mascot.tsx`, `NavRail.tsx`, and `BootSequence.tsx` so `Mascot.tsx` splits cleanly as a lazy-loaded Vite chunk without static-import conflict.
+4. **Prune Off-Core Lifestyle Bloat Tools**:
+   - Remove novelty lifestyle modules (`car_logbook.py`, `family_board.py`, `expense_pool.py`, `parental_controls.py`) from `src/tools/`, `src/tools/registry.py`, and `tests/test_timeline_completion.py`.
+
+### Success Criteria
+
+- [x] Empty/stale clutter dirs and `docs/MARKETING_PLAYBOOK.md` removed.
+- [x] `normalize_ollama_host` and `is_local_loopback_host` exist once in `src/core/config.py`; `workspace_orchestrator.py` uses `shell=False`; `p2p.py` defaults to `127.0.0.1`.
+- [x] `npm --prefix meridian_frontend run build` produces `Mascot` chunk without static+dynamic import warning.
+- [x] Lifestyle novelty modules removed from `src/tools/` and `TOOL_REGISTRY`.
+- [x] Pytest suites, ruff on modified files, `tsc --noEmit`, and `vite build` pass.
+
+---
+
+## Sub-Spec: Runtime Bug Fixes, Lint Modernization, Bloat Pruning & Monolith Split
+
+### Objectives
+
+1. **Runtime Bug Fixes (`F821`, `F601`, `B023`, `B006`)**:
+   - Fix `NameError` bugs in `src/core/logging_config.py`, `src/core/ollama_manager.py`, and `src/tools/recording.py`.
+   - Remove all 13 duplicate dictionary keys in `src/tools/registry.py`.
+   - Fix mutable default arg in `src/core/audit_logger.py` and loop-closure variable captures in `src/tools/documents.py` and `src/core/telegram_bridge.py`.
+2. **Backend Lint & Modernization**:
+   - Eliminate unused imports, unsorted imports, deprecated typing aliases, and bugbear warnings across `meridian_backend/src/` (preserving re-export facades `database.py`, `__init__.py`, `llm_provider.py`).
+3. **Further Lifestyle Bloat Pruning**:
+   - Remove `habit_tracker.py`, `photo_organizer.py`, and `day_planner.py` (zero API routes; lifestyle-only wrappers) from `src/tools/`, `src/tools/registry.py`, and `tests/test_timeline_completion.py`.
+4. **Monolithic Component Decomposition**:
+   - Extract `TimelineMarkdown.tsx` and `TimelineWidgets.tsx` from `meridian_frontend/src/views/Timeline.tsx` to cut `Timeline.tsx` size and isolate markdown/LaTeX/HUD concerns.
+   - Extract DOM injection JS helpers from `meridian_backend/src/tools/web_browser.py` into `meridian_backend/src/tools/web_browser_dom.py` (preserving public API).
+
+### Success Criteria
+
+- [x] `ruff check --no-cache --select F821,F601,B023,B006 meridian_backend/src meridian_backend/api.py meridian_backend/mobile_bridge_service.py` reports 0 errors.
+- [x] `ruff check --no-cache` total error count across backend drastically reduced with 0 broken imports.
+- [x] Regression tests verify `JSONFormatter`, `stream_pull_model`, `recording` workflows, `audit_logger`, `TOOL_REGISTRY` uniqueness, and `Timeline` decomposition.
+- [x] Pytest suites and `npm --prefix meridian_frontend run build` (`tsc --noEmit && vite build`) pass.
+
+---
+
+## Sub-Spec: AI Agent Loop, Retrieval, Memory & Eval Improvements
+
+### Objectives
+
+1. **Latency & Routing Accuracy (`src/core/loop.py`, `src/core/loop_planning.py`)**:
+   - Gate `run_self_question_check` to turn 1 only when no tools have executed yet (eliminating redundant blocking LLM calls on turns 2..N).
+   - Fix `detect_complex_prompt` so short questions (`what/how/why/explain`) do not trigger 4-worker HTP decomposition.
+   - Replace substring matching in `route_model_by_complexity` with word-boundary `\b...\b` regexes so `"hi"`/`"say"` do not misfire on `"this"`/`"essay"`.
+   - Deduplicate `preheat_tool` per unique `(tool_name, args_prefix)` per turn instead of spawning a task on every streamed token, and honor `session_ev` during mid-stream cancellation.
+   - Use `estimate_token_count` for token-budget compression and gate local history compression on token budget (plus `len(history) > 24` cap) rather than `len(history) > 9`.
+2. **Tool Prompt Efficiency, BM25/IDF Retrieval & Cloud Stop Sequences (`src/core/loop_stream.py`, `src/core/tool_indexer.py`, `src/core/loop_dispatcher.py`)**:
+   - Trim `CORE_TOOLS_LIST` to ~25 universal tools (keeping `cloud >= 25` and `SLM <= 10`) while relying on IDF-weighted `tool_indexer` + mode/keyword routing.
+   - Upgrade `tool_indexer.py` with IDF weighting and `record_tool_outcome(tool_name, success)` feedback scoring.
+   - Pass `stop=["</call>", "</observation>", "</tool_call>"]` on OpenAI/Gemini/DeepSeek streaming calls, and add `build_openai_tool_schemas()` + `extract_chunk_tool_calls()` helpers for native function calling support.
+3. **Cache Freshness & Non-Destructive Memory Distillation (`src/db/cache.py`, `src/db/connection.py`, `src/core/loop.py`, `src/core/loop_planning.py`)**:
+   - Add `should_bypass_semantic_cache(prompt)` to skip semantic cache lookup/writes for stateful, live-system, or tool-executed responses.
+   - Add `summarized INTEGER DEFAULT 0` to `conversations` table; `run_memory_summarization_background()` marks `summarized = 1` instead of `DELETE FROM conversations`.
+4. **Offline Agent Eval Benchmark (`src/core/agent_eval.py`, `tests/test_agent_eval.py`)**:
+   - Provide deterministic benchmark covering tool retrieval Precision@k, router/cache trigger accuracy, and XML/JSON/arg-healing recovery rates.
+
+### Success Criteria
+
+- [x] Extra `run_self_question_check` calls skipped after turn 1 / tool execution; `preheat_tool` fires once per tool call per turn.
+- [x] `detect_complex_prompt("how do I build this?")` returns `False`; `route_model_by_complexity("explain this essay", "qwen2.5:14b")` does not match `"hi"`/`"say"`.
+- [x] `tool_indexer` ranks domain-rare tools higher via IDF and adjusts via `record_tool_outcome`.
+- [x] `should_bypass_semantic_cache` bypasses stateful queries; tool-using turns do not pollute semantic cache.
+- [x] `run_memory_summarization_background` preserves `conversations` rows with `summarized = 1`.
+- [x] `agent_eval` benchmark suite and all backend regression tests pass.
+
+---
+
+## Sub-Spec: Final CI, Batch Script, MCTS Gate & Settings Cleanup
+
+### Objectives
+
+1. **CI Bug Gate (`.github/workflows/verify.yml`)**: Fail CI on real Python bug classes (`ruff check src --select F821,F601,B023,B006`) while keeping broader style output informational.
+2. **Safe Restart Script (`restart_backend.bat`)**: Remove blind `Stop-Process` on port `8765` and stop killing unrelated listeners on ports `4132`/`4133`, targeting only `api.exe`, `app.exe`, `api.py`, and `mobile_bridge_service.py`.
+3. **Opt-In Multi-Tool MCTS Scoring (`src/core/loop_dispatcher.py`)**: Gate `score_candidate_branch` behind `MERIDIAN_MCTS_SCORING=1` to eliminate extra blocking LLM calls on normal multi-tool turns.
+4. **Shared Frontend Secret Storage Helper (`meridian_frontend/src/views/settings/profileSync.ts`)**: Deduplicate `SECRET_STORAGE_KEYS` and `clearLegacySecretStorage()` across `Settings.tsx` and `SetupWizard.tsx`.
+
+### Success Criteria
+
+- [x] `.github/workflows/verify.yml` enforces `--select F821,F601,B023,B006` without `--exit-zero`.
+- [x] `restart_backend.bat` does not kill port `8765` or arbitrary processes.
+- [x] `loop_dispatcher.py` skips `score_candidate_branch` unless `MERIDIAN_MCTS_SCORING=1`.
+- [x] `Settings.tsx` and `SetupWizard.tsx` share `clearLegacySecretStorage()`.
+- [x] All verification suites and `npm --prefix meridian_frontend run build` pass.
+
+---
+
+## Sub-Spec: Meridian-X Mobile Cleanup & Hardening
+
+### Objectives
+
+1. **Remove Tracked Build Artifacts & Dead Code (`meridian_mobile/`)**:
+   - Remove stale tracked `meridian_mobile/android/app/bin/` directory and ignore `app/bin/` and `.kotlin/` in `meridian_mobile/android/.gitignore`.
+   - Delete unimported orphan Dart views (`theme_selector_modal.dart`, `thought_carousel.dart`).
+2. **Harden Android Build, Network Security & Secure Storage**:
+   - Remove stale `TODO` boilerplate in `meridian_mobile/android/app/build.gradle.kts`, warn loudly on debug-signed release fallback, and fail release signing when `MERIDIAN_STRICT_RELEASE_SIGNING=true` without `key.properties`.
+   - Remove global `<certificates src="user" />` trust from `network_security_config.xml` while keeping LAN `ws://` pairing support explicit.
+   - Narrow `MeridianSecureStorage` catch blocks in `secure_storage.dart` to `MissingPluginException` / `UnimplementedError` so real Keystore failures are not masked in production.
+   - Remove retired port `8765` from `LanDiscoveryService.scanForDesktopHosts` default ports.
+3. **Decompose Monolithic Mobile Modules**:
+   - Split `meridian_mobile/lib/core/model_engines.dart` (1016 lines) into `model_catalog.dart`, `cloud_api_engine.dart`, and re-exporting `model_engines.dart` without breaking imports.
+   - Extract card/modal widgets from `meridian_mobile/lib/views/model_hub_view.dart` (907 lines) into `meridian_mobile/lib/views/widgets/model_hub_cards.dart`.
+
+### Success Criteria
+
+- [x] `meridian_mobile/android/app/bin/` removed and ignored; orphan Dart files removed.
+- [x] `network_security_config.xml`, `build.gradle.kts`, `secure_storage.dart`, and `lan_discovery.dart` hardened.
+- [x] `model_engines.dart` and `model_hub_view.dart` split cleanly with preserved exports.
+- [x] `flutter analyze` reports 0 errors and `flutter test` passes all suites.
+
+---
+
+## Sub-Spec: GitHub CI/CD Workflows & Hermetic Test Suite Fixes
+
+### Objectives
+
+1. **Fix `.github/workflows/verify.yml`**:
+   - Add least-privilege `permissions: contents: read` and `concurrency` cancel-in-progress per ref.
+   - Enforce Ruff bug gate across `src api.py mobile_bridge_service.py`.
+   - Pass `--timeout=60` in pytest run and apply matching `-k`/`--ignore` filters to the `--lf` failure reporter so ignored voice tests aren't re-collected.
+   - Eliminate duplicate `tsc --noEmit` invocation in `frontend` job (`npm run build` already runs `tsc --noEmit && vite build`).
+   - Enable `cache: true` on `subosito/flutter-action@v2` in `mobile` job.
+2. **Fix `.github/workflows/release.yml` & Release Signing Integration**:
+   - Move tag-to-version verification (`verify-tag`) into a fast preflight job before `build-backend`/`build-mobile` (avoiding 15+ min wasted sidecar builds on tag mismatch).
+   - Remove blanket `CI=true` Gradle failure from `meridian_mobile/android/app/build.gradle.kts` (`MERIDIAN_STRICT_RELEASE_SIGNING=true` opt-in only), and set `MERIDIAN_STRICT_RELEASE_SIGNING=true` in `release.yml` when `ANDROID_KEYSTORE_BASE64` is provided while running `flutter analyze` and `flutter test` before APK build.
+   - Skip redundant `choco install nsis wixtoolset` on Windows runners when already installed.
+3. **Fix Failing / Non-Hermetic Backend Tests Blocking CI**:
+   - Restore `"git_commit"` to `CORE_TOOLS_LIST` in `src/core/loop_stream.py` so `test_tool_modernization.py::test_generate_tools_doc_includes_dynamic_signatures` passes.
+   - Add actual SHA-1 hash of `"password123"` (`CBFDAC6008F9CAB4083784CBD1874F76618D2A97`) to `_OFFLINE_BREACH_DATABASE` in `src/core/breach_sentinel.py` so `test_day8_features.py::test_breach_sentinel` passes offline in CI.
+   - Fix `MERIDIAN_DATA_DIR` leakage and repo clutter in `tests/test_tools.py`, `tests/test_logging.py`, `tests/test_config.py`, `tests/test_llm_provider.py`, and `tests/conftest.py`.
+   - Isolate `webbrowser.open` in `tests/test_dev_intelligence_suite.py::test_workspace_orchestrator` and quarantine/dynamic-tool test paths so tests never open desktop browsers or write repo artifacts.
+
+### Success Criteria
+
+- [x] `.github/workflows/verify.yml` and `.github/workflows/release.yml` pass YAML validation and implement preflight, caching, permissions, and consistent failure reporting.
+- [x] `meridian_mobile/android/app/build.gradle.kts` does not break unsigned CI preview APKs on `CI=true` while enforcing strict signing when `MERIDIAN_STRICT_RELEASE_SIGNING=true`.
+- [x] Ruff (`F821,F601,B023,B006`), full `pytest` suite (with `verify.yml` exclusions), `npm --prefix meridian_frontend run build`, and `flutter analyze` / `flutter test` pass.

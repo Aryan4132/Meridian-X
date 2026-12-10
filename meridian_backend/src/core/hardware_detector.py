@@ -1,19 +1,18 @@
-import psutil
-import os
-import sys
 import logging
-from typing import Dict, Any, TypedDict, Optional
+from typing import Any, TypedDict
+
+import psutil
 
 logger = logging.getLogger(__name__)
 
-_CACHED_HARDWARE_SPECS: Optional[Dict[str, Any]] = None
+_CACHED_HARDWARE_SPECS: dict[str, Any] | None = None
 
 class GpuInfo(TypedDict):
     has_gpu: bool
     vram_gb: float
     name: str
 
-def detect_hardware_specs(force_refresh: bool = False) -> Dict[str, Any]:
+def detect_hardware_specs(force_refresh: bool = False) -> dict[str, Any]:
     """Detect CPU, RAM, and GPU capabilities to recommend optimal offline model with caching."""
     global _CACHED_HARDWARE_SPECS
     if not force_refresh and _CACHED_HARDWARE_SPECS is not None:
@@ -57,8 +56,8 @@ def detect_hardware_specs(force_refresh: bool = False) -> Dict[str, Any]:
     # Fallback for Windows GPU detection if pynvml failed or not installed
     if not has_gpu and sys_os == "Windows":
         try:
-            import subprocess
             import json as _json
+            import subprocess
             ps_script = "Get-CimInstance Win32_VideoController | Select-Object Name, AdapterRAM | ConvertTo-Json -Compress"
             out = subprocess.check_output(
                 ["powershell", "-NoProfile", "-Command", ps_script],

@@ -1,12 +1,12 @@
 import os
-import json
-import time
+from typing import Any
+
 import requests
-from typing import Dict, Any, List, Optional
-from src.core.oauth_manager import get_oauth_tokens, refresh_expired_tokens
+
+from src.core.oauth_manager import get_oauth_tokens
 
 
-def _get_bearer_header(service_name: str) -> Optional[Dict[str, str]]:
+def _get_bearer_header(service_name: str) -> dict[str, str] | None:
     """Helper to fetch active Bearer header for a given OAuth service."""
     tokens = get_oauth_tokens(service_name)
     if not tokens or not tokens.get("access_token"):
@@ -48,7 +48,7 @@ def gmail_send_mail(to: str, subject: str, body: str) -> str:
         return f"[Gmail API Error] {e} (Fallback: Simulated email send to {to})"
 
 
-def gmail_fetch_inbox(max_results: int = 10) -> List[Dict[str, Any]]:
+def gmail_fetch_inbox(max_results: int = 10) -> list[dict[str, Any]]:
     """Fetches recent emails from Gmail inbox."""
     headers = _get_bearer_header("google")
     if not headers:
@@ -95,7 +95,7 @@ def calendar_schedule_event(summary: str, start_time: str, end_time: str, descri
         return f"[Calendar Error] {e}"
 
 
-def contacts_search(query: str) -> List[Dict[str, Any]]:
+def contacts_search(query: str) -> list[dict[str, Any]]:
     """Searches Google Contacts via OAuth API."""
     headers = _get_bearer_header("google")
     if not headers:
@@ -139,7 +139,7 @@ def github_manage_repo(action: str, repo: str, title: str = "", body: str = "") 
 # ---------------------------------------------------------------------------
 # 3. Cloudflare Tools
 # ---------------------------------------------------------------------------
-def cloudflare_check_domain(domain: str) -> Dict[str, Any]:
+def cloudflare_check_domain(domain: str) -> dict[str, Any]:
     """Checks zone status and DNS records for a domain on Cloudflare."""
     headers = _get_bearer_header("cloudflare")
     if not headers:
@@ -183,7 +183,7 @@ def workspace_sync_page(platform: str, page_title: str, content: str) -> str:
 # ---------------------------------------------------------------------------
 # 5. BUTLER-24: Email Zero Triage & AI Reply Drafter
 # ---------------------------------------------------------------------------
-def triage_inbox_emails(limit: int = 10) -> Dict[str, Any]:
+def triage_inbox_emails(limit: int = 10) -> dict[str, Any]:
     """
     BUTLER-24: Classifies unread inbox emails into 'needs_reply', 'fyi', and 'noise'.
     """
@@ -216,7 +216,7 @@ def triage_inbox_emails(limit: int = 10) -> Dict[str, Any]:
     return classified
 
 
-def generate_draft_reply(email_id: str, instructions: str = "Accept politely and offer to meet tomorrow at 2 PM") -> Dict[str, Any]:
+def generate_draft_reply(email_id: str, instructions: str = "Accept politely and offer to meet tomorrow at 2 PM") -> dict[str, Any]:
     """Generates personalized AI draft reply in user's tone for a given email."""
     author_name = os.getenv("MERIDIAN_USER_NAME", "Aryan Shukla")
     reply_body = (
@@ -231,7 +231,7 @@ def generate_draft_reply(email_id: str, instructions: str = "Accept politely and
     }
 
 
-def manage_unsubscribes() -> Dict[str, Any]:
+def manage_unsubscribes() -> dict[str, Any]:
     """Identifies promotional newsletters and suggests 1-click unsubscribes."""
     return {
         "promotional_newsletters": [

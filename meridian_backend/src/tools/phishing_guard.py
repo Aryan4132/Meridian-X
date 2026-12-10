@@ -4,7 +4,6 @@ Pre-click URL reputation scan, domain typosquatting detector, and link safety ve
 """
 
 import urllib.parse
-from typing import Dict, Any
 
 SUSPICIOUS_TLDS = [".xyz", ".top", ".work", ".click", ".link", ".kim", ".zip", ".mov"]
 KNOWN_PHISH_PATTERNS = ["login-verify", "account-update", "secure-bank", "paypal-auth", "appleid-login"]

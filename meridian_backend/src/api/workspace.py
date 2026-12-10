@@ -1,7 +1,7 @@
+import json
 import os
 import time
-import json
-from typing import Optional
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -22,8 +22,8 @@ class WriteWorkspaceConfigRequest(BaseModel):
     config: dict
 
 class SetBudgetReq(BaseModel):
-    budget_cap_usd: Optional[float] = None
-    enabled: Optional[bool] = None
+    budget_cap_usd: float | None = None
+    enabled: bool | None = None
 
 class SetAutonomousReq(BaseModel):
     enabled: bool
@@ -151,7 +151,7 @@ def get_autonomous_mode_api():
 
 @router.post("/api/mode/autonomous")
 def set_autonomous_mode_api(req: SetAutonomousReq):
-    from database import set_autonomous_mode, get_autonomous_mode
+    from database import get_autonomous_mode, set_autonomous_mode
     set_autonomous_mode(req.enabled)
     return {"autonomous_mode": get_autonomous_mode()}
 
@@ -167,7 +167,7 @@ def get_security_guard_api():
 
 @router.post("/api/mode/security_guard")
 def set_security_guard_api(req: SetSecurityGuardReq):
-    from database import set_security_guard_level, get_security_guard_level, get_unrestricted_pc_access
+    from database import get_security_guard_level, get_unrestricted_pc_access, set_security_guard_level
     set_security_guard_level(req.level)
     level = get_security_guard_level()
     return {
@@ -183,7 +183,7 @@ def get_airgap_mode_api():
 
 @router.post("/api/mode/airgap")
 def set_airgap_mode_api(req: SetAirGapReq):
-    from src.core.mode import set_local_only_mode, get_airgap_proof_badge
+    from src.core.mode import get_airgap_proof_badge, set_local_only_mode
     set_local_only_mode(req.enabled)
     return get_airgap_proof_badge()
 
@@ -194,7 +194,7 @@ def get_spend_stats_api():
 
 @router.post("/api/spend/budget")
 def set_spend_budget_api(req: SetBudgetReq):
-    from database import set_budget_cap, set_budget_enabled, get_spend_stats
+    from database import get_spend_stats, set_budget_cap, set_budget_enabled
     if req.budget_cap_usd is not None:
         set_budget_cap(req.budget_cap_usd)
     if req.enabled is not None:

@@ -1,12 +1,14 @@
 import logging
 import os
 import sqlite3
-import pymongo
 import time
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Optional, Generator
+
+import pymongo
 
 from src.core.config import DB_DIR as _default_db_dir
+
 
 def get_db_dir() -> str:
     data_dir = os.environ.get("MERIDIAN_DATA_DIR")
@@ -45,9 +47,14 @@ def _create_tables(conn: sqlite3.Connection) -> None:
             timestamp REAL,
             role TEXT,
             content TEXT,
-            summary TEXT
+            summary TEXT,
+            summarized INTEGER DEFAULT 0
         )
     """)
+    try:
+        cursor.execute("ALTER TABLE conversations ADD COLUMN summarized INTEGER DEFAULT 0")
+    except Exception:
+        logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS knowledge_base (
@@ -194,7 +201,13 @@ def _ensure_schema(conn: sqlite3.Connection):
         cursor.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_profile'")
         if not cursor.fetchone():
             _create_tables(conn)
-            _schema_initialized = True
+        else:
+            cursor.execute("PRAGMA table_info(conversations)")
+            cols = {row[1] for row in cursor.fetchall()}
+            if cols and "summarized" not in cols:
+                cursor.execute("ALTER TABLE conversations ADD COLUMN summarized INTEGER DEFAULT 0")
+                conn.commit()
+        _schema_initialized = True
     except Exception:
         logging.getLogger(__name__).debug("Suppressed error", exc_info=True)
 
@@ -256,7 +269,7 @@ _mongo_client = None
 _mongo_online = None
 _last_mongo_check = 0.0
 
-def get_mongo_db() -> Optional[pymongo.database.Database]:
+def get_mongo_db() -> pymongo.database.Database | None:
     """Returns MongoDB database handle, or None if offline or in isolated test environment."""
     import sys
     data_dir = os.environ.get("MERIDIAN_DATA_DIR", "")

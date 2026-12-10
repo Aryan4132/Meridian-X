@@ -11,6 +11,8 @@ import glob
 import json
 import shutil
 import hashlib
+import secrets
+import getpass
 import argparse
 import subprocess
 from typing import Optional, Tuple
@@ -176,6 +178,17 @@ def build_flutter_app():
     jks_path = os.path.join(android_dir, "meridian-release.jks")
 
     if args.generate_keystore and not os.path.exists(jks_path):
+        store_pass = os.environ.get("MERIDIAN_KEYSTORE_PASS", "").strip()
+        key_pass = os.environ.get("MERIDIAN_KEY_PASS", "").strip()
+        if not store_pass:
+            if sys.stdin.isatty():
+                store_pass = getpass.getpass("Enter release keystore password (leave blank to generate random): ").strip()
+            if not store_pass:
+                store_pass = secrets.token_urlsafe(24)
+                print("  [i] Generated random release keystore password (stored in local gitignored key.properties).")
+        if not key_pass:
+            key_pass = store_pass
+
         keytool_bin = "keytool"
         if jdk_path:
             candidate = os.path.join(jdk_path, "bin", "keytool.exe" if os.name == "nt" else "keytool")
@@ -189,15 +202,15 @@ def build_flutter_app():
             "-keyalg", "RSA",
             "-keysize", "2048",
             "-validity", "10000",
-            "-storepass", "meridian123",
-            "-keypass", "meridian123",
+            "-storepass", store_pass,
+            "-keypass", key_pass,
             "-dname", "CN=Meridian-X, OU=Engineering, O=Meridian, L=Global, ST=None, C=US"
         ]
         try:
             subprocess.run(cmd, check=True)
             with open(key_props, "w", encoding="utf-8") as f:
-                f.write("storePassword=meridian123\n")
-                f.write("keyPassword=meridian123\n")
+                f.write(f"storePassword={store_pass}\n")
+                f.write(f"keyPassword={key_pass}\n")
                 f.write("keyAlias=meridian_key\n")
                 f.write("storeFile=meridian-release.jks\n")
             print(f"  [+] Release keystore created: {jks_path}")

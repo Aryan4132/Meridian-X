@@ -1,7 +1,8 @@
 import logging
 import os
 import re
-from typing import Dict, Any, List, Optional
+from typing import Any
+
 from src.core.audit_logger import log_sensitive_action
 
 # PDF reading & merging
@@ -13,8 +14,8 @@ except ImportError:
 # PDF generation (all-or-nothing so partial imports can't NameError later)
 try:
     from reportlab.lib.pagesizes import letter
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
-    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 except ImportError:
     letter = None
     SimpleDocTemplate = None
@@ -25,7 +26,7 @@ except ImportError:
 
 
 
-def parse_receipt_subscription(file_path_or_text: str) -> Dict[str, Any]:
+def parse_receipt_subscription(file_path_or_text: str) -> dict[str, Any]:
     """Parses local receipts/invoices privately to track subscriptions and price hikes (FIN-01)."""
     text = file_path_or_text
     if os.path.exists(file_path_or_text):
@@ -61,12 +62,12 @@ def _extract_pdf_layout_and_tables(file_path: str) -> str:
         text_parts.append(f"--- Page {i + 1} ---")
         page_fragments = []
 
-        def visitor_body(text, cm, tm, font_dict, font_size):
+        def visitor_body(text, cm, tm, font_dict, font_size, fragments=page_fragments):
             if text and text.strip():
                 # Extract (x, y) coordinates from transformation matrix
                 x = tm[4] if len(tm) > 4 else 0
                 y = tm[5] if len(tm) > 5 else 0
-                page_fragments.append({"x": float(x), "y": float(y), "text": text.strip()})
+                fragments.append({"x": float(x), "y": float(y), "text": text.strip()})
 
         try:
             page.extract_text(visitor_text=visitor_body)
@@ -79,10 +80,10 @@ def _extract_pdf_layout_and_tables(file_path: str) -> str:
 
         # Sort top-to-bottom (PDF y is bottom-up, so higher y is top of page)
         # Group fragments into horizontal lines (y threshold 4.0)
-        lines: List[List[Dict[str, Any]]] = []
+        lines: list[list[dict[str, Any]]] = []
         page_fragments.sort(key=lambda f: f["y"], reverse=True)
 
-        current_line: List[Dict[str, Any]] = []
+        current_line: list[dict[str, Any]] = []
         current_y = None
 
         for frag in page_fragments:
@@ -151,15 +152,16 @@ def read_document_text(file_path: str) -> str:
 
 # --- Office/slides tools live in documents_office.py + documents_slides.py (re-exported here) ---
 from src.tools.documents_office import (
-    create_word_document,
-    edit_word_document,
-    create_excel_document,
-    edit_excel_document,
-)  # noqa: F401
+    create_excel_document,  # noqa: F401
+    create_word_document,  # noqa: F401
+    edit_excel_document,  # noqa: F401
+    edit_word_document,  # noqa: F401
+)
 from src.tools.documents_slides import (
-    create_powerpoint_presentation,
-    edit_powerpoint_presentation,
-)  # noqa: F401
+    create_powerpoint_presentation,  # noqa: F401
+    edit_powerpoint_presentation,  # noqa: F401
+)
+
 
 def create_pdf_document(file_path: str, content_markdown: str) -> str:
     """
@@ -225,8 +227,8 @@ def create_pdf_document(file_path: str, content_markdown: str) -> str:
 def edit_pdf_document(
     file_path: str, 
     action: str, 
-    merge_with_path: Optional[str] = None, 
-    append_markdown: Optional[str] = None
+    merge_with_path: str | None = None, 
+    append_markdown: str | None = None
 ) -> str:
     """
     Edits a PDF document. Since PDFs are not easily modified in-place, the actions supported are:

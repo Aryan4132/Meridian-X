@@ -1,19 +1,17 @@
-import os
 import json
-import time
+import os
 import re
+import time
 import uuid
-from typing import Dict, Any, List, Optional
+from typing import Any
+
 from src.tools.external_connectors import (
-    gmail_send_mail,
-    gmail_fetch_inbox,
-    calendar_schedule_event,
-    contacts_search,
-    github_manage_repo,
-    cloudflare_check_domain,
     chat_send_message,
-    workspace_sync_page
+    cloudflare_check_domain,
+    github_manage_repo,
+    gmail_send_mail,
 )
+
 
 def _get_workflows_file() -> str:
     data_dir = os.environ.get("MERIDIAN_DATA_DIR")
@@ -24,19 +22,19 @@ def _get_workflows_file() -> str:
 WORKFLOWS_FILE = _get_workflows_file()
 
 
-def _load_workflows() -> Dict[str, Dict[str, Any]]:
+def _load_workflows() -> dict[str, dict[str, Any]]:
     """Loads saved workflows from JSON storage."""
     file_path = _get_workflows_file()
     if not os.path.exists(file_path):
         return {}
     try:
-        with open(file_path, "r", encoding="utf-8") as f:
+        with open(file_path, encoding="utf-8") as f:
             return json.load(f)
     except Exception:
         return {}
 
 
-def _save_workflows(data: Dict[str, Dict[str, Any]]) -> None:
+def _save_workflows(data: dict[str, dict[str, Any]]) -> None:
     """Saves workflow dictionary to storage."""
     file_path = _get_workflows_file()
     os.makedirs(os.path.dirname(file_path), exist_ok=True)
@@ -44,7 +42,7 @@ def _save_workflows(data: Dict[str, Dict[str, Any]]) -> None:
         json.dump(data, f, indent=2)
 
 
-def create_workflow(name: str, nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]], active: bool = True) -> Dict[str, Any]:
+def create_workflow(name: str, nodes: list[dict[str, Any]], edges: list[dict[str, Any]], active: bool = True) -> dict[str, Any]:
     """Creates and persists a new n8n-style workflow definition."""
     workflow_id = f"wkf_{uuid.uuid4().hex[:12]}"
     workflow = {
@@ -63,7 +61,7 @@ def create_workflow(name: str, nodes: List[Dict[str, Any]], edges: List[Dict[str
     return workflow
 
 
-def create_ai_workflow(goal: str) -> Dict[str, Any]:
+def create_ai_workflow(goal: str) -> dict[str, Any]:
     """
     AI Agent Helper: Converts a natural language goal (e.g. 'check cloudflare domain example.com and email me on gmail')
     into a structured Meridian-X DAG workflow definition automatically.
@@ -129,12 +127,12 @@ def create_ai_workflow(goal: str) -> Dict[str, Any]:
 
 
 
-def get_workflow(workflow_id: str) -> Optional[Dict[str, Any]]:
+def get_workflow(workflow_id: str) -> dict[str, Any] | None:
     """Retrieves a workflow by ID."""
     return _load_workflows().get(workflow_id)
 
 
-def list_workflows() -> List[Dict[str, Any]]:
+def list_workflows() -> list[dict[str, Any]]:
     """Lists all configured workflows."""
     return list(_load_workflows().values())
 
@@ -152,7 +150,7 @@ def delete_workflow(workflow_id: str) -> bool:
 # ---------------------------------------------------------------------------
 # Variable Interpolation Engine
 # ---------------------------------------------------------------------------
-def _interpolate_variables(val: Any, context: Dict[str, Any]) -> Any:
+def _interpolate_variables(val: Any, context: dict[str, Any]) -> Any:
     """Interpolates {{$node["node_id"].key}} dynamic expressions in strings."""
     if not isinstance(val, str):
         return val
@@ -178,7 +176,7 @@ def _interpolate_variables(val: Any, context: Dict[str, Any]) -> Any:
 # ---------------------------------------------------------------------------
 # Node Execution Core
 # ---------------------------------------------------------------------------
-def execute_workflow_node(node: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
+def execute_workflow_node(node: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
     """Executes a single node in the workflow graph."""
     node_type = node.get("type", "")
     params = node.get("parameters", {})
@@ -188,7 +186,7 @@ def execute_workflow_node(node: Dict[str, Any], context: Dict[str, Any]) -> Dict
     for k, v in params.items():
         interpolated_params[k] = _interpolate_variables(v, context)
         
-    result: Dict[str, Any] = {"status": "success", "executed_at": time.time()}
+    result: dict[str, Any] = {"status": "success", "executed_at": time.time()}
     
     if node_type == "trigger_webhook" or node_type == "trigger_cron" or node_type == "trigger_event":
         result["output"] = interpolated_params.get("payload", {"event": "triggered"})
@@ -233,7 +231,7 @@ def execute_workflow_node(node: Dict[str, Any], context: Dict[str, Any]) -> Dict
     return result
 
 
-def execute_workflow(workflow_id: str, trigger_payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def execute_workflow(workflow_id: str, trigger_payload: dict[str, Any] | None = None) -> dict[str, Any]:
     """
     Executes a complete n8n-style workflow DAG graph.
     Passes outputs sequentially from parent nodes down to child nodes.
@@ -244,7 +242,7 @@ def execute_workflow(workflow_id: str, trigger_payload: Optional[Dict[str, Any]]
         
     nodes = workflow.get("nodes", [])
     
-    execution_context: Dict[str, Any] = {}
+    execution_context: dict[str, Any] = {}
     logs = []
     
     # Find trigger node (first node)

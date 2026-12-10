@@ -1,7 +1,6 @@
-import os
 import re
-import logging
-from typing import Dict, List, Any
+from typing import Any
+
 
 class SilentWorkflowGuardian:
     """
@@ -12,7 +11,7 @@ class SilentWorkflowGuardian:
     def __init__(self, workspace_root: str):
         self.workspace_root = workspace_root
 
-    def inspect_recent_changes(self, file_path: str, content: str) -> List[Dict[str, Any]]:
+    def inspect_recent_changes(self, file_path: str, content: str) -> list[dict[str, Any]]:
         """Scans file content edits for trip-up patterns and returns non-intrusive alerts."""
         alerts = []
 

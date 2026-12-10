@@ -1,6 +1,7 @@
 import os
-from typing import List, Dict, Any
-from src.core.vault import save_secret, get_secret, load_all_secrets, VAULT_FILE
+
+from src.core.vault import VAULT_FILE, get_secret, load_all_secrets, save_secret
+
 
 class _MissingVaultKey(Exception):
     pass
@@ -69,9 +70,11 @@ def vault_delete(name: str) -> str:
         if name in secrets:
             del secrets[name]
             # Re-save the remaining secrets
-            import json
             import base64
+            import json
+
             from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
             from src.core.vault import _derive_key
             
             data_bytes = json.dumps(secrets).encode('utf-8')

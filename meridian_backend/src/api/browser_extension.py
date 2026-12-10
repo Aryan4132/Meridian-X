@@ -6,9 +6,11 @@ FastAPI router for handling browser extension connections.
 import json
 import logging
 import time
-from typing import Any, Dict
+from typing import Any
+
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from src.core.browser_extension_hub import extension_manager, ExtensionConnectionManager
+
+from src.core.browser_extension_hub import ExtensionConnectionManager, extension_manager  # noqa: F401
 
 logger = logging.getLogger("meridian.browser_extension_api")
 

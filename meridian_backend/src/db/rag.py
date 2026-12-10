@@ -1,16 +1,18 @@
-import logging
 import json
-import time
-import re
+import logging
 import math
+import re
+import time
+from typing import Any
+
 import numpy as np
-from typing import Optional, List, Dict, Any, Tuple
 
-from src.db.connection import get_db_cursor, get_sqlite_conn, get_mongo_db
-from src.db.embeddings import get_embedding, normalize_vector
 import src.db.vectors as vectors
+from src.db.connection import get_db_cursor, get_mongo_db, get_sqlite_conn
+from src.db.embeddings import get_embedding, normalize_vector
 
-def ingest_into_knowledge_base(source: str, text: str, metadata: Optional[dict] = None):
+
+def ingest_into_knowledge_base(source: str, text: str, metadata: dict | None = None):
     """Chunks text and ingests vectors into knowledge_base SQLite table and Turbovec index."""
     try:
         words = text.split()
@@ -56,7 +58,7 @@ def ingest_into_knowledge_base(source: str, text: str, metadata: Optional[dict] 
     except Exception as e:
         print("[RAG] Ingestion failed:", e)
 
-def search_knowledge_base(query: str, limit: int = 2) -> List[Dict[str, Any]]:
+def search_knowledge_base(query: str, limit: int = 2) -> list[dict[str, Any]]:
     """Performs semantic similarity search across knowledge base chunks."""
     conn = None
     try:
@@ -112,7 +114,7 @@ def search_knowledge_base(query: str, limit: int = 2) -> List[Dict[str, Any]]:
         if conn:
             conn.close()
 
-def compute_bm25_scores(query: str, docs: List[Dict[str, Any]], k1: float = 1.5, b: float = 0.75) -> Dict[int, float]:
+def compute_bm25_scores(query: str, docs: list[dict[str, Any]], k1: float = 1.5, b: float = 0.75) -> dict[int, float]:
     """Computes BM25 keyword matching scores for candidate documents."""
     query_tokens = re.findall(r"\w+", query.lower())
     if not query_tokens or not docs:
@@ -126,7 +128,7 @@ def compute_bm25_scores(query: str, docs: List[Dict[str, Any]], k1: float = 1.5,
 
     avgdl = sum(len(toks) for toks in doc_tokens.values()) / max(1, N)
 
-    scores: Dict[int, float] = {}
+    scores: dict[int, float] = {}
     for q_term in set(query_tokens):
         n_q = sum(1 for toks in doc_tokens.values() if q_term in toks)
         if n_q == 0:
@@ -143,7 +145,7 @@ def compute_bm25_scores(query: str, docs: List[Dict[str, Any]], k1: float = 1.5,
                 scores[doc_id] = scores.get(doc_id, 0.0) + idf * (num / den)
     return scores
 
-def hybrid_search_knowledge_base(query: str, limit: int = 5, bm25_weight: float = 0.5) -> List[Dict[str, Any]]:
+def hybrid_search_knowledge_base(query: str, limit: int = 5, bm25_weight: float = 0.5) -> list[dict[str, Any]]:
     """Executes Hybrid Sparse-Dense (BM25 + Turbovec RRF) search on knowledge_base chunks."""
     conn = None
     try:
@@ -155,7 +157,7 @@ def hybrid_search_knowledge_base(query: str, limit: int = 5, bm25_weight: float 
             return []
 
         # 1. Dense ranking via Turbovec
-        dense_ranks: Dict[int, int] = {}
+        dense_ranks: dict[int, int] = {}
         vector = get_embedding(query)
         if vector is not None and vectors.kb_index is not None:
             vector_np = np.array([normalize_vector(vector)], dtype=np.float32)
@@ -167,7 +169,7 @@ def hybrid_search_knowledge_base(query: str, limit: int = 5, bm25_weight: float 
                     dense_ranks[int(id_val)] = rank + 1
 
         # 2. Sparse ranking via SQLite FTS5 (C-level BM25) or pure Python BM25 fallback
-        sparse_ranks: Dict[int, int] = {}
+        sparse_ranks: dict[int, int] = {}
         try:
             fts_query = re.sub(r'[^\w\s]', '', query).strip()
             if fts_query:
@@ -189,7 +191,7 @@ def hybrid_search_knowledge_base(query: str, limit: int = 5, bm25_weight: float 
 
         # 3. Reciprocal Rank Fusion (RRF)
         docs_by_id = {doc["id"]: doc for doc in all_rows}
-        rrf_scores: List[Tuple[float, Dict[str, Any]]] = []
+        rrf_scores: list[tuple[float, dict[str, Any]]] = []
         c = 60.0
 
         dense_w = 1.0 - bm25_weight
@@ -262,7 +264,7 @@ def add_knowledge_fact(entity: str, relation: str, target: str):
     except Exception as e:
         print("[SQLite Graph] Save failed:", e)
 
-def get_knowledge_facts(entity: str) -> List[Dict[str, Any]]:
+def get_knowledge_facts(entity: str) -> list[dict[str, Any]]:
     """Fetches knowledge graph relations for a specific entity from MongoDB or SQLite fallback."""
     db_conn = get_mongo_db()
     if db_conn is not None:

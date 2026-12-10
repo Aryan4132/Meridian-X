@@ -3,9 +3,10 @@ ergonomics.py — Focus guardian, Pomodoro, 20-20-20 eye strain, circadian rhyth
 """
 
 import time
-import psutil
 from datetime import datetime
-from typing import Optional, Dict, Any, List
+from typing import Any
+
+import psutil
 
 _continuous_work_start_time: float = time.time()
 _last_ergonomics_nudge_time: float = 0.0
@@ -53,7 +54,7 @@ def toggle_focus_guard(enabled: bool) -> str:
     return f"Smart Focus Guard is now {status_str}."
 
 
-def generate_focus_digest() -> Dict[str, Any]:
+def generate_focus_digest() -> dict[str, Any]:
     """Generates consolidated digest of suppressed notifications upon taking a break (AST-06)."""
     digest = {
         "suppressed_count": len(_suppressed_nudges_buffer),
@@ -133,7 +134,7 @@ def check_pomodoro_timer():
         )
 
 
-def generate_morning_briefing() -> Dict[str, Any]:
+def generate_morning_briefing() -> dict[str, Any]:
     """Compiles daily morning executive briefing digest (AST-02)."""
     import src.core.proactive as proactive
     cpu = psutil.cpu_percent(interval=0.5)
@@ -159,14 +160,14 @@ def generate_morning_briefing() -> Dict[str, Any]:
     return briefing
 
 
-async def synthesize_ambient_nudge() -> Dict[str, Any]:
+async def synthesize_ambient_nudge() -> dict[str, Any]:
     """
     Synthesizes multi-modal inputs (face presence, active window sense,
     ambient audio speech, hardware metrics) and dispatches proactive intelligent nudges.
     """
     import src.core.proactive as proactive
-    from src.core.vision_face import get_presence_state
     from src.core.screen_sense import get_active_window_metadata
+    from src.core.vision_face import get_presence_state
     from src.voice.ambient_listener import get_recent_ambient_transcripts
 
     presence = get_presence_state()
@@ -176,7 +177,7 @@ async def synthesize_ambient_nudge() -> Dict[str, Any]:
     cpu_usage = psutil.cpu_percent(interval=0.1)
     ram_usage = psutil.virtual_memory().percent
 
-    nudge_payload: Dict[str, Any] = {
+    nudge_payload: dict[str, Any] = {
         "presence": presence,
         "active_window": win_meta,
         "recent_audio": transcripts,
@@ -222,7 +223,7 @@ async def synthesize_ambient_nudge() -> Dict[str, Any]:
     return nudge_payload
 
 
-def generate_meeting_prep_briefing(meeting_title: str = "Sprint 2 Architecture Review") -> Dict[str, Any]:
+def generate_meeting_prep_briefing(meeting_title: str = "Sprint 2 Architecture Review") -> dict[str, Any]:
     """
     BUTLER-23: Compiles T-minus-10-min meeting preparation digest containing
     attendee CRM profiles, email thread summaries, and key agenda points.
@@ -261,7 +262,7 @@ def generate_meeting_prep_briefing(meeting_title: str = "Sprint 2 Architecture R
     return briefing
 
 
-def generate_evening_winddown_digest() -> Dict[str, Any]:
+def generate_evening_winddown_digest() -> dict[str, Any]:
     """
     BUTLER-07: Generates end-of-day digest synthesizing completed tasks,
     git diff changes, focus metrics, and wellness scores with shutdown-ritual preset.

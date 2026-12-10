@@ -1,7 +1,12 @@
 # -*- mode: python ; coding: utf-8 -*-
+import os
 from PyInstaller.utils.hooks import collect_all
 
-datas = [('C:\\Users\\aryan\\OneDrive\\Dokumen\\Mini_Project\\Meridian-X\\hey_meridian.onnx', '.'), ('C:\\Users\\aryan\\OneDrive\\Dokumen\\Mini_Project\\Meridian-X\\hey_meridian.tflite', '.')]
+_REPO_ROOT = os.path.abspath(os.path.join(SPECPATH, '..'))
+datas = [
+    (os.path.join(_REPO_ROOT, 'hey_meridian.onnx'), '.'),
+    (os.path.join(_REPO_ROOT, 'hey_meridian.tflite'), '.'),
+]
 binaries = []
 hiddenimports = []
 tmp_ret = collect_all('fastapi')

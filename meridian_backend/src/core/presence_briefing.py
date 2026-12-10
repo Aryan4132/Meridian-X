@@ -2,9 +2,9 @@
 presence_briefing.py — Executive Room Arrival Briefing Engine (JARVIS-06)
 """
 
-import time
 import logging
-from typing import Dict, Any, Optional, List
+import time
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +15,7 @@ class PresenceBriefingEngine:
         self._last_briefing_time: float = 0.0
         self._briefing_cooldown: float = 300.0  # 5 minutes
 
-    def generate_presence_briefing(self, user_name: Optional[str] = "User", context_data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def generate_presence_briefing(self, user_name: str | None = "User", context_data: dict[str, Any] | None = None) -> dict[str, Any]:
         name = user_name or "User"
         ctx = context_data or {}
 
@@ -51,7 +51,7 @@ class PresenceBriefingEngine:
             },
         }
 
-    def trigger_room_entry_briefing(self, user_name: str = "User") -> Dict[str, Any]:
+    def trigger_room_entry_briefing(self, user_name: str = "User") -> dict[str, Any]:
         now = time.time()
         if now - self._last_briefing_time < self._briefing_cooldown:
             return {"status": "skipped", "reason": "cooldown_active", "seconds_remaining": int(self._briefing_cooldown - (now - self._last_briefing_time))}
@@ -62,8 +62,8 @@ class PresenceBriefingEngine:
 # Global instance
 _briefing_engine = PresenceBriefingEngine()
 
-def generate_presence_briefing(user_name: Optional[str] = "User", context_data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def generate_presence_briefing(user_name: str | None = "User", context_data: dict[str, Any] | None = None) -> dict[str, Any]:
     return _briefing_engine.generate_presence_briefing(user_name, context_data)
 
-def trigger_room_entry_briefing(user_name: str = "User") -> Dict[str, Any]:
+def trigger_room_entry_briefing(user_name: str = "User") -> dict[str, Any]:
     return _briefing_engine.trigger_room_entry_briefing(user_name)

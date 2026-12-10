@@ -3,15 +3,15 @@ meridian_backend/src/core/predictive_engine.py — JARVIS-04 Production Backend 
 Predictive Action Pre-Execution & Context Pre-Warmer
 """
 
-import time
-import subprocess
 import logging
-from typing import Dict, Any, List, Optional
+import subprocess
+import time
+from typing import Any
 
 logger = logging.getLogger("meridian_predictive_engine")
 
-_HABIT_TRANSITIONS: Dict[str, Dict[str, int]] = {}
-_PREWARMED_CACHE: Dict[str, Dict[str, Any]] = {}
+_HABIT_TRANSITIONS: dict[str, dict[str, int]] = {}
+_PREWARMED_CACHE: dict[str, dict[str, Any]] = {}
 _LAST_APP: str = ""
 
 
@@ -25,7 +25,7 @@ class PredictiveContextPrewarmer:
         self.last_app = ""
         self.last_time = time.time()
 
-    def record_app_switch(self, process_name: str, title: str) -> Dict[str, Any]:
+    def record_app_switch(self, process_name: str, title: str) -> dict[str, Any]:
         """Record window switch event to train user habit transition graph."""
         global _LAST_APP
         current_app = f"{process_name}:{title[:30]}"
@@ -49,7 +49,7 @@ class PredictiveContextPrewarmer:
             "prewarmed": prewarmed
         }
 
-    def prewarm_context(self, process_name: str, title: str) -> Dict[str, Any]:
+    def prewarm_context(self, process_name: str, title: str) -> dict[str, Any]:
         """Pre-warms LLM context, AST code graph, and git status for active developer environments."""
         is_dev_env = any(
             dev_keyword in process_name.lower() or dev_keyword in title.lower()
@@ -94,7 +94,7 @@ class PredictiveContextPrewarmer:
         logger.info("[PredictiveEngine] Pre-warmed context for '%s'", process_name)
         return result
 
-    def prewarm_context_for_app(self, process_name: str, title: str) -> Dict[str, Any]:
+    def prewarm_context_for_app(self, process_name: str, title: str) -> dict[str, Any]:
         """Direct context pre-warming for a given process and title."""
         res = self.prewarm_context(process_name, title)
         if "target_app" not in res:
@@ -105,7 +105,7 @@ class PredictiveContextPrewarmer:
 _global_prewarmer = PredictiveContextPrewarmer()
 
 
-def get_prewarmed_context(query: Optional[str] = None) -> Optional[Dict[str, Any]]:
+def get_prewarmed_context(query: str | None = None) -> dict[str, Any] | None:
     """Returns prewarmed developer context matching query, process name, or latest cache."""
     if not _PREWARMED_CACHE:
         return None
@@ -118,7 +118,7 @@ def get_prewarmed_context(query: Optional[str] = None) -> Optional[Dict[str, Any
     return sorted_entries[0] if sorted_entries else None
 
 
-def predict_next_action(context: Optional[List[Any]] = None) -> Dict[str, Any]:
+def predict_next_action(context: list[Any] | None = None) -> dict[str, Any]:
     """Predicts next likely action based on active habit transitions."""
     if not _LAST_APP or _LAST_APP not in _HABIT_TRANSITIONS:
         return {"suggested_action": None, "confidence": 0.0}
@@ -138,7 +138,7 @@ def predict_next_action(context: Optional[List[Any]] = None) -> Dict[str, Any]:
     }
 
 
-def get_habit_profile() -> Dict[str, Any]:
+def get_habit_profile() -> dict[str, Any]:
     """Returns habit transition matrix and pre-warmer cache state."""
     return {
         "transitions": _HABIT_TRANSITIONS,
@@ -147,6 +147,6 @@ def get_habit_profile() -> Dict[str, Any]:
     }
 
 
-def prewarm_dev_context(process_name: str, title: str) -> Dict[str, Any]:
+def prewarm_dev_context(process_name: str, title: str) -> dict[str, Any]:
     """Helper to manually prewarm developer context."""
     return _global_prewarmer.record_app_switch(process_name, title)

@@ -5,12 +5,13 @@ zero behavior changes. ``system.py`` re-exports every symbol so existing
 imports keep working.
 """
 import logging
-
 import os
 import subprocess
 import sys
 import time
+
 import psutil
+
 try:
     import pygetwindow
 except Exception:
@@ -46,7 +47,7 @@ class CrossPlatformWindow:
             if wins:
                 wins[0].activate()
         elif sys.platform == 'darwin':
-            script = 'tell application "{}" to activate'.format(_escape_applescript(self.title))
+            script = f'tell application "{_escape_applescript(self.title)}" to activate'
             subprocess.run(["osascript", "-e", script], capture_output=True)
         elif sys.platform.startswith('linux'):
             if self._win_id:
@@ -76,7 +77,7 @@ class CrossPlatformWindow:
             if wins:
                 wins[0].minimize()
         elif sys.platform == 'darwin':
-            script = 'tell application "System Events" to set miniaturized of window 1 of (first process whose name is "{}") to true'.format(_escape_applescript(self.title))
+            script = f'tell application "System Events" to set miniaturized of window 1 of (first process whose name is "{_escape_applescript(self.title)}") to true'
             subprocess.run(["osascript", "-e", script], capture_output=True)
         elif sys.platform.startswith('linux') and self._win_id:
             subprocess.run(["wmctrl", "-i", "-r", str(self._win_id), "-b", "add,hidden"], capture_output=True)
@@ -95,7 +96,7 @@ class CrossPlatformWindow:
             if wins:
                 wins[0].close()
         elif sys.platform == 'darwin':
-            script = 'tell application "{}" to quit'.format(_escape_applescript(self.title))
+            script = f'tell application "{_escape_applescript(self.title)}" to quit'
             subprocess.run(["osascript", "-e", script], capture_output=True)
         elif sys.platform.startswith('linux') and self._win_id:
             subprocess.run(["wmctrl", "-i", "-c", str(self._win_id)], capture_output=True)

@@ -1,6 +1,6 @@
 import os
-import logging
-from typing import Dict, List, Any
+from typing import Any
+
 
 class BoilerplateGenie:
     """
@@ -11,7 +11,7 @@ class BoilerplateGenie:
     def __init__(self, workspace_root: str):
         self.workspace_root = workspace_root
 
-    def generate_component_stub(self, component_name: str, target_dir: str = "meridian_frontend/src/components") -> Dict[str, Any]:
+    def generate_component_stub(self, component_name: str, target_dir: str = "meridian_frontend/src/components") -> dict[str, Any]:
         """Generates a React component stub matching standard project conventions."""
         stub_code = f"""import React from 'react';
 

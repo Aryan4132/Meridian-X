@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { API_BASE_URL } from '../config';
-import { MascotCharacter } from '../Mascot';
+import { MascotCharacter } from '../components/MascotCharacter';
 
 interface BootSequenceProps {
   onComplete: () => void;

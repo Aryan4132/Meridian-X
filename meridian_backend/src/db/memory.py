@@ -1,12 +1,14 @@
+import json
 import logging
 import time
-import json
 from datetime import datetime
-from src.db.connection import get_db_cursor, get_sqlite_conn, get_mongo_db
+
 from src.db.cache import purge_expired_cache
+from src.db.connection import get_db_cursor, get_mongo_db, get_sqlite_conn
 from src.db.embeddings import get_ollama_client, get_ollama_client_host
 from src.db.profile import get_auditor_model
 from src.db.rag import add_knowledge_fact
+
 
 def summarize_daily_journal_entry() -> dict:
     """Summarizes today's chats and activities into a structured daily journal entry (AST-03)."""

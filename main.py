@@ -135,8 +135,9 @@ if __name__ == "__main__":
         # Before running, launch backend in background so local REST endpoints like confirm/systems are online
         print("[System] Launching background FastAPI server for local API routing...")
         import subprocess
+        backend_host = os.environ.get("MERIDIAN_BIND_HOST", "127.0.0.1")
         backend_proc = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "api:app", "--host", "0.0.0.0", "--port", str(port_num)],
+            [sys.executable, "-m", "uvicorn", "api:app", "--host", backend_host, "--port", str(port_num)],
             cwd=backend_dir,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL
@@ -161,5 +162,5 @@ if __name__ == "__main__":
         os.chdir(backend_dir)
         import uvicorn
         from api import app
-        bind_host = os.environ.get("MERIDIAN_BIND_HOST", "0.0.0.0")
+        bind_host = os.environ.get("MERIDIAN_BIND_HOST", "127.0.0.1")
         uvicorn.run(app, host=bind_host, port=port_num)

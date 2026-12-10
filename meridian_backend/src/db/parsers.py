@@ -1,10 +1,11 @@
 import os
 
+
 def extract_text_from_file(file_path: str) -> str:
     """Extracts text content from various file formats (.txt, .md, .json, .csv, .pdf, .docx)."""
     ext = os.path.splitext(file_path)[1].lower()
     if ext in [".txt", ".md", ".json", ".csv"]:
-        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+        with open(file_path, encoding="utf-8", errors="ignore") as f:
             return f.read()
     elif ext == ".pdf":
         try:

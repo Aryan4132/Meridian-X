@@ -4,6 +4,7 @@ import { ArrowRight, Bot, RefreshCw, CheckCircle } from 'lucide-react';
 import HoloButton from '../components/ui/HoloButton';
 import { API_BASE_URL } from '../config';
 import { hasKeyLockPassword, setKeyLockPassword } from '../utils/keyLock';
+import { clearLegacySecretStorage } from '../views/settings/profileSync';
 
 interface SetupWizardProps { onComplete: () => void; }
 
@@ -48,9 +49,9 @@ export default function SetupWizard({ onComplete }: SetupWizardProps) {
   const [loading, setLoading] = useState(false);
 
   // Step 2 — integrations
-  const [tavilyKey, setTavilyKey]           = useState(() => localStorage.getItem('TAVILY_API_KEY') || '');
-  const [discordToken, setDiscordToken]     = useState(() => localStorage.getItem('DISCORD_BOT_TOKEN') || '');
-  const [telegramToken, setTelegramToken]   = useState(() => localStorage.getItem('TELEGRAM_BOT_TOKEN') || '');
+  const [tavilyKey, setTavilyKey]           = useState('');
+  const [discordToken, setDiscordToken]     = useState('');
+  const [telegramToken, setTelegramToken]   = useState('');
   const [telegramChatId, setTelegramChatId] = useState(() => localStorage.getItem('TELEGRAM_CHAT_ID') || '');
 
   // Step 3 — model
@@ -59,10 +60,10 @@ export default function SetupWizard({ onComplete }: SetupWizardProps) {
   const [ollamaHost, setOllamaHost]             = useState(() => localStorage.getItem('OLLAMA_HOST') || 'http://localhost:11434');
   const [ollamaStatus, setOllamaStatus]         = useState<'idle' | 'ok' | 'fail'>('idle');
   const [ollamaModels, setOllamaModels]         = useState<string[]>([]);
-  const [openaiKey, setOpenaiKey]               = useState(() => localStorage.getItem('OPENAI_API_KEY') || '');
-  const [anthropicKey, setAnthropicKey]         = useState(() => localStorage.getItem('ANTHROPIC_API_KEY') || '');
-  const [geminiKey, setGeminiKey]               = useState(() => localStorage.getItem('GEMINI_API_KEY') || '');
-  const [deepseekKey, setDeepseekKey]           = useState(() => localStorage.getItem('DEEPSEEK_API_KEY') || '');
+  const [openaiKey, setOpenaiKey]               = useState('');
+  const [anthropicKey, setAnthropicKey]         = useState('');
+  const [geminiKey, setGeminiKey]               = useState('');
+  const [deepseekKey, setDeepseekKey]           = useState('');
 
   // Step 4 — key-reveal security password (required to unmask API keys in Settings)
   const [lockPassword, setLockPassword] = useState('');
@@ -116,17 +117,11 @@ export default function SetupWizard({ onComplete }: SetupWizardProps) {
   };
 
   const saveSettings = async () => {
-    localStorage.setItem('TAVILY_API_KEY', tavilyKey);
-    localStorage.setItem('DISCORD_BOT_TOKEN', discordToken);
-    localStorage.setItem('TELEGRAM_BOT_TOKEN', telegramToken);
     localStorage.setItem('TELEGRAM_CHAT_ID', telegramChatId);
     localStorage.setItem('MERIDIAN_PROVIDER', selectedProvider);
     localStorage.setItem('MERIDIAN_MODEL', selectedModel);
     localStorage.setItem('OLLAMA_HOST', ollamaHost);
-    localStorage.setItem('OPENAI_API_KEY', openaiKey);
-    localStorage.setItem('ANTHROPIC_API_KEY', anthropicKey);
-    localStorage.setItem('GEMINI_API_KEY', geminiKey);
-    localStorage.setItem('DEEPSEEK_API_KEY', deepseekKey);
+    clearLegacySecretStorage();
     localStorage.setItem('firstRunCompleted', 'true');
     try {
       await fetch(`${API_BASE_URL}/api/profile/save`, {

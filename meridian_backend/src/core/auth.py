@@ -1,18 +1,20 @@
+import hashlib
+import hmac
 import logging
 import os
 import secrets
-import hmac
-import hashlib
-from typing import Optional, Any, Union
-from fastapi import Header, HTTPException, status, Depends, Request, WebSocket
+from typing import Any
+
+from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import APIKeyHeader
 from starlette.requests import HTTPConnection
+
 
 def compute_sha256(text: str) -> str:
     """Computes hex SHA-256 hash of a string."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
-def verify_provided_token(provided_token: Optional[str]) -> bool:
+def verify_provided_token(provided_token: str | None) -> bool:
     """
     Verifies an incoming auth token or API key against configured secrets.
     Supports matching raw MERIDIAN_API_KEY, custom passwords, or SHA-256 derived hashes.
@@ -63,7 +65,7 @@ def bootstrap_api_key():
   if not api_key:
     # Try reading from .env manually
     if os.path.exists(env_path):
-      with open(env_path, "r") as f:
+      with open(env_path) as f:
         for line in f:
           if line.startswith("MERIDIAN_API_KEY="):
             api_key = line.split("=", 1)[1].strip()
@@ -113,7 +115,7 @@ def bootstrap_webhook_secret():
   except Exception:
     env_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), ".env")
   if os.path.exists(env_path):
-    with open(env_path, "r") as f:
+    with open(env_path) as f:
       for line in f:
         if line.startswith("MERIDIAN_WEBHOOK_SECRET="):
           secret = line.split("=", 1)[1].strip()
@@ -135,7 +137,7 @@ def bootstrap_webhook_secret():
 API_KEY = bootstrap_api_key()
 
 
-def _is_loopback_request(request: Optional[HTTPConnection]) -> bool:
+def _is_loopback_request(request: HTTPConnection | None) -> bool:
     """Allow same-machine desktop app traffic only when the TCP peer is actually loopback."""
     if request is None:
         return False
@@ -191,7 +193,7 @@ def is_websocket_authorized(websocket: Any, allow_extension_origin: bool = False
 # --- Admin guard -------------------------------------------------------------
 def require_admin(
     request: Request,
-    admin_key: Optional[str] = Header(None, convert_underscores=False),
+    admin_key: str | None = Header(None, convert_underscores=False),
 ) -> bool:
     """Simple admin protection for privileged endpoints.
     Checks the optional ``X-Admin-Key`` (or ``admin_key`` header) against the

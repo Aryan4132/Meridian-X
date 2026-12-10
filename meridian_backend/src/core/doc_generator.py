@@ -2,6 +2,7 @@ import logging
 import os
 import re
 
+
 def parse_imports_in_file(file_path: str) -> list:
     """Parses imports in a python or typescript/javascript file."""
     imports = []
@@ -10,7 +11,7 @@ def parse_imports_in_file(file_path: str) -> list:
     if ext == ".py":
         # Heuristics for Python imports
         try:
-            with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+            with open(file_path, encoding="utf-8", errors="ignore") as f:
                 for line in f:
                     line = line.strip()
                     if line.startswith("import ") or line.startswith("from "):
@@ -25,7 +26,7 @@ def parse_imports_in_file(file_path: str) -> list:
     elif ext in [".js", ".jsx", ".ts", ".tsx"]:
         # Heuristics for JS/TS imports
         try:
-            with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+            with open(file_path, encoding="utf-8", errors="ignore") as f:
                 for line in f:
                     line = line.strip()
                     # e.g., import x from './y' or import './y'

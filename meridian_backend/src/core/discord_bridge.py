@@ -7,14 +7,13 @@ Provides bidirectional Discord communication:
 - Slash commands: /help, /status, /cancel
 - Voice attachment support: download → STT → agent → TTS reply
 """
-import logging
-
-import os
 import asyncio
+import logging
+import os
+import tempfile
 import threading
 import time
-import tempfile
-from typing import Optional, Dict, Any, List
+from typing import Any
 
 try:
     import discord  # type: ignore
@@ -31,7 +30,6 @@ from src.core.discord_utils import (  # noqa: F401 (re-export)
     _send_discord_message,
 )
 
-
 # ---------------------------------------------------------------------------
 # Module state
 # ---------------------------------------------------------------------------
@@ -41,13 +39,13 @@ _thread = None
 _loop = None
 
 _recent_messages_lock = threading.Lock()
-_recent_discord_messages: List[Dict[str, Any]] = []
+_recent_discord_messages: list[dict[str, Any]] = []
 
 
 # ---------------------------------------------------------------------------
 # Voice attachment processing
 # ---------------------------------------------------------------------------
-async def _process_voice_attachment(message) -> Optional[str]:
+async def _process_voice_attachment(message) -> str | None:
     """Download audio attachment from Discord message, transcribe via STT.
 
     Returns transcription text or None if no audio attachment or STT fails.
@@ -126,8 +124,8 @@ async def _run_agent_for_message(message, prompt_text: str, is_voice: bool = Fal
 
     async with message.channel.typing():
         try:
+            from database import get_ollama_client_host, get_user_profile
             from src.core.loop import run_react_agent_loop
-            from database import get_user_profile, get_ollama_client_host
             provider = get_user_profile("meridian_provider") or os.environ.get("MERIDIAN_PROVIDER") or "ollama"
             model = (
                 get_user_profile("meridian_model")
@@ -175,7 +173,7 @@ async def _run_agent_for_message(message, prompt_text: str, is_voice: bool = Fal
 # ---------------------------------------------------------------------------
 # Public API functions (called from communication.py tool wrappers)
 # ---------------------------------------------------------------------------
-def read_discord_msgs(channel_id: Optional[str] = None, limit: int = 10) -> str:
+def read_discord_msgs(channel_id: str | None = None, limit: int = 10) -> str:
     """Reads recent messages from specified channel or logged buffer."""
     global _bot, _loop, DISCORD_ACTIVE
     if DISCORD_ACTIVE and _bot and _loop and _loop.is_running():
@@ -213,7 +211,7 @@ def read_discord_msgs(channel_id: Optional[str] = None, limit: int = 10) -> str:
         return "\n".join(res) if res else f"No logged messages for channel {channel_id}."
 
 
-def add_discord_reaction_msg(message_id: str, emoji: str, channel_id: Optional[str] = None) -> str:
+def add_discord_reaction_msg(message_id: str, emoji: str, channel_id: str | None = None) -> str:
     """Adds an emoji reaction to a specific message by ID."""
     if not message_id or not emoji:
         return "Error: Message ID and emoji are required."
@@ -273,7 +271,7 @@ def list_discord_channels_info() -> str:
     return "Discord bot bridge is inactive. Set DISCORD_BOT_TOKEN to enable bot bridge."
 
 
-def send_discord_msg(target: str = "", message: str = "", channel_id: Optional[str] = None) -> str:
+def send_discord_msg(target: str = "", message: str = "", channel_id: str | None = None) -> str:
     """Dispatches a message to a Discord channel or user via active bot or Webhook URL fallback."""
     if not message or not message.strip():
         return "Error: Empty message provided."

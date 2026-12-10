@@ -1,10 +1,12 @@
+import csv
 import logging
+import os
 import platform
 import subprocess
-import csv
 import sys
-import os
+
 from src.core.history_manager import find_workspace_root
+
 
 def _get_pythonw_path() -> str:
     py = sys.executable

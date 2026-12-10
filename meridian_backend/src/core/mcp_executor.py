@@ -7,8 +7,8 @@ execution state tracking, and JSON-RPC response formatting.
 import asyncio
 import json
 import logging
+from typing import Any
 
-from typing import Dict, Any, List, Optional
 try:
     from src.core.mcp_client import McpClient
 except ImportError:  # pragma: no cover - fallback for non-standard sys.path layouts
@@ -24,8 +24,8 @@ class McpToolExecutor:
     """Manages active tool execution across registered MCP clients."""
 
     def __init__(self):
-        self.clients: Dict[str, McpClient] = {}
-        self.execution_history: List[Dict[str, Any]] = []
+        self.clients: dict[str, McpClient] = {}
+        self.execution_history: list[dict[str, Any]] = []
 
     def register_client(self, name: str, client: McpClient):
         """Registers an active MCP client instance."""
@@ -38,9 +38,9 @@ class McpToolExecutor:
             del self.clients[name]
             logger.info(f"Unregistered MCP client: {name}")
 
-    async def discover_tools(self, server_name: Optional[str] = None) -> Dict[str, List[Dict[str, Any]]]:
+    async def discover_tools(self, server_name: str | None = None) -> dict[str, list[dict[str, Any]]]:
         """Discovers available tools across registered MCP servers."""
-        tools_by_server: Dict[str, List[Dict[str, Any]]] = {}
+        tools_by_server: dict[str, list[dict[str, Any]]] = {}
         target_clients = (
             {server_name: self.clients[server_name]}
             if server_name and server_name in self.clients
@@ -76,7 +76,7 @@ class McpToolExecutor:
 
         return tools_by_server
 
-    async def execute_tool(self, server_name: str, tool_name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
+    async def execute_tool(self, server_name: str, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         """Executes a tool on a specified MCP server."""
         if server_name not in self.clients:
             return {"status": "error", "error": f"MCP server '{server_name}' not registered."}

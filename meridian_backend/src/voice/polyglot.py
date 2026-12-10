@@ -6,7 +6,7 @@ into executable Python, Bash, and SQL code routines.
 """
 
 import logging
-from typing import Dict, Any, Optional
+from typing import Any
 
 logger = logging.getLogger("meridian_polyglot")
 
@@ -15,7 +15,7 @@ SUPPORTED_LANGUAGES = [
     "it", "nl", "ko", "sv", "pl", "tr", "vi", "id", "th", "uk"
 ]
 
-def translate_speech_to_code(audio_transcript: str, target_lang: str = "en", code_target: str = "python") -> Dict[str, Any]:
+def translate_speech_to_code(audio_transcript: str, target_lang: str = "en", code_target: str = "python") -> dict[str, Any]:
     """
     Translates non-English speech transcripts into target execution code language.
     """

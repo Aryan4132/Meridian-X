@@ -1,11 +1,12 @@
 import logging
 import re
 import time
-from typing import Dict, Any, List, Optional
+from typing import Any
 
-from src.db.connection import get_db_cursor, get_sqlite_conn, get_mongo_db
+from src.db.connection import get_db_cursor, get_mongo_db, get_sqlite_conn
 
-def save_whatsapp_contact(name: str, phone_number: str, alias: str = "", notes: str = "") -> Dict[str, Any]:
+
+def save_whatsapp_contact(name: str, phone_number: str, alias: str = "", notes: str = "") -> dict[str, Any]:
     """Stores or updates a WhatsApp contact record in local database."""
     name_clean = name.strip()
     phone_clean = phone_number.strip()
@@ -44,7 +45,7 @@ def save_whatsapp_contact(name: str, phone_number: str, alias: str = "", notes: 
 
     return {"name": name_clean, "phone_number": phone_clean, "alias": alias, "notes": notes}
 
-def get_whatsapp_contacts() -> List[Dict[str, Any]]:
+def get_whatsapp_contacts() -> list[dict[str, Any]]:
     """Retrieves all saved WhatsApp contacts."""
     db = get_mongo_db()
     if db is not None:
@@ -69,7 +70,7 @@ def get_whatsapp_contacts() -> List[Dict[str, Any]]:
         if conn:
             conn.close()
 
-def resolve_whatsapp_contact(identifier: str) -> Optional[Dict[str, Any]]:
+def resolve_whatsapp_contact(identifier: str) -> dict[str, Any] | None:
     """Resolves contact name, phone number, or relationship alias to contact record."""
     if not identifier:
         return None

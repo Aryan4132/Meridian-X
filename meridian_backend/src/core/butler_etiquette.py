@@ -6,7 +6,7 @@ and injects contextual etiquette directives into system prompt templates.
 """
 
 import logging
-from typing import Dict, Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +21,7 @@ class ButlerEtiquetteEngine:
     def formality(self) -> float:
         return self._formality
 
-    def set_formality(self, level: float) -> Dict[str, Any]:
+    def set_formality(self, level: float) -> dict[str, Any]:
         """Sets formality level between 0.0 and 1.0."""
         self._formality = max(0.0, min(1.0, level))
         tone_label = self.get_tone_label()
@@ -68,6 +68,6 @@ butler_etiquette_engine = ButlerEtiquetteEngine()
 def get_butler_tone_directive() -> str:
     return butler_etiquette_engine.generate_etiquette_directive()
 
-def set_butler_formality(level: float) -> Dict[str, Any]:
+def set_butler_formality(level: float) -> dict[str, Any]:
     return butler_etiquette_engine.set_formality(level)
 

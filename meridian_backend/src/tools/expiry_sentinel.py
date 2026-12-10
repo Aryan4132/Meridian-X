@@ -5,18 +5,17 @@ Provides proactive alert queues for 30, 14, 7, and 1-day threshold warnings.
 """
 
 import os
-import json
-from datetime import datetime, timedelta
-from typing import List, Dict, Any, Optional
+from datetime import datetime
+from typing import Any
 
 from src.core.atomic_storage import atomic_write_json, safe_load_json
 
 EXPIRY_STORE_FILE = os.path.join(os.environ.get("MERIDIAN_DATA_DIR") or os.path.join(os.path.dirname(os.path.dirname(__file__)), "data"), "expiry_vault.json")
 
-def _load_expiry_records() -> List[Dict[str, Any]]:
+def _load_expiry_records() -> list[dict[str, Any]]:
     return safe_load_json(EXPIRY_STORE_FILE, default=[])
 
-def _save_expiry_records(records: List[Dict[str, Any]]) -> None:
+def _save_expiry_records(records: list[dict[str, Any]]) -> None:
     atomic_write_json(EXPIRY_STORE_FILE, records, indent=2)
 
 def add_expiry_document(doc_title: str, doc_type: str, expiry_date: str, notes: str = "") -> str:

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.1.9] — 2026-12-10
+
+### Security & Privacy
+- Encrypted sensitive profile secrets (`*_key`, `smtp_password`, `mongodb_uri`) at rest in SQLite via `MeridianVault`, masked secret values on `/api/profile/all` & `/api/profile/get`, and stopped writing secrets in plaintext to `.env`.
+- Defaulted `main.py`, `mobile_bridge_service.py`, and `P2PSyncNode` to `127.0.0.1` instead of `0.0.0.0`, replaced wildcard bridge CORS with explicit local/Tauri origins, removed hardcoded keystore password defaults in `build_mobile.py`, and prevented blind port-killing on `4132`/`8765` in `deps.py` and `restart_backend.bat`.
+- Hardened `meridian_mobile`: removed global `<certificates src="user" />` trust in `network_security_config.xml`, enforced HTTPS on remote cloud endpoints in `CloudApiEngine.validateEndpointUri`, narrowed `MeridianSecureStorage` fallback to `MissingPluginException` / `UnimplementedError`, and added `MERIDIAN_STRICT_RELEASE_SIGNING=true` support in `build.gradle.kts`.
+
+### AI Engine & Retrieval
+- Improved agent turn latency and routing: gated `run_self_question_check` to turn 1 before tool execution, deduplicated `preheat_tool` per turn, honored mid-stream cancellation (`session_ev`), fixed `detect_complex_prompt` question over-triggering, and replaced substring model routing with word-boundary matching.
+- Upgraded `tool_indexer` with IDF weighting and `record_tool_outcome` feedback scoring, added cloud stop sequences (`</call>`, `</observation>`, `</tool_call>`), gated MCTS branch scoring behind `MERIDIAN_MCTS_SCORING=1`, added stateful semantic-cache bypass (`should_bypass_semantic_cache`), switched memory summarization to non-destructive `summarized = 1` archival, and added offline `agent_eval.py` benchmarks.
+
+### Cleanup, Refactoring & CI/CD
+- Removed novelty lifestyle bloat tools (`car_logbook.py`, `family_board.py`, `expense_pool.py`, `parental_controls.py`, `habit_tracker.py`, `photo_organizer.py`, `day_planner.py`), scratch/stale artifacts (`meridian_email_identity.md`, `setup_db.py`, `generated_repos/`, duplicate `docs/notes/context.md`, `docs/MARKETING_PLAYBOOK.md`, `meridian_mobile/android/app/bin/`, orphan Dart views), and hardcoded local user paths.
+- Split oversized modules (`web_browser_dom.py`, `MascotCharacter.tsx`, `TimelineMarkdown.tsx`, `TimelineCards.tsx`, `profileSync.ts`, mobile `model_catalog.dart`, `cloud_api_engine.dart`, `model_hub_cards.dart`) and fixed Ruff `F821`/`F601`/`B023`/`B006` bugs across backend and `TOOL_REGISTRY`.
+- Hardened `.github/workflows/verify.yml` and `.github/workflows/release.yml` (fast `verify-tag` preflight, Ruff error gates, `--timeout=60`, matching `--lf` exclusions, Flutter cache/tests on release, and hermetic backend test isolation across 581 pytest cases + 65 Flutter tests).
+
+---
+
 ## [0.1.8] — 2026-12-01
 
 ### Security
@@ -38,7 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.0.0] — General Availability (Day 30 Milestone) — 2026-11-12
+## [0.1.7-milestone] — Day 30 Feature Milestone — 2026-11-12
 
 ### 🚀 Highlights & Production Readiness
 - **Complete 30-Day Architecture Roadmap**: Fully test-verified implementation from Day 1 foundational performance engines up to Day 30 turnkey production distribution.

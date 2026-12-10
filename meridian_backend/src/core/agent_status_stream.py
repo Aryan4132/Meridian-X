@@ -1,9 +1,10 @@
 import asyncio
 import logging
 import time
-from typing import Dict, Any, List, Set, Optional
-from pydantic import BaseModel, Field
+from typing import Any
+
 from fastapi import WebSocket
+from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
@@ -11,26 +12,26 @@ class AgentActivityEvent(BaseModel):
     event_id: str
     timestamp: float = Field(default_factory=time.time)
     status: str = "idle" # idle, thinking, executing_tool, verifying, completed, error
-    current_task: Optional[str] = None
-    active_tool: Optional[str] = None
-    subagent: Optional[str] = None
+    current_task: str | None = None
+    active_tool: str | None = None
+    subagent: str | None = None
     message: str = ""
-    progress_percentage: Optional[float] = None
-    details: Dict[str, Any] = {}
+    progress_percentage: float | None = None
+    details: dict[str, Any] = {}
 
 class AgentStatusStreamManager:
     """Manages real-time agent state, rolling activity logs, and WebSocket client subscriptions."""
 
     def __init__(self):
         self.active_status: str = "idle"
-        self.current_task: Optional[str] = None
-        self.active_tool: Optional[str] = None
-        self.active_subagent: Optional[str] = None
-        self.history: List[AgentActivityEvent] = []
-        self.active_connections: Set[WebSocket] = set()
+        self.current_task: str | None = None
+        self.active_tool: str | None = None
+        self.active_subagent: str | None = None
+        self.history: list[AgentActivityEvent] = []
+        self.active_connections: set[WebSocket] = set()
         self._event_counter = 0
 
-    def broadcast_event(self, status: str, message: str, tool: Optional[str] = None, subagent: Optional[str] = None, task: Optional[str] = None, details: Optional[Dict[str, Any]] = None, progress: Optional[float] = None) -> AgentActivityEvent:
+    def broadcast_event(self, status: str, message: str, tool: str | None = None, subagent: str | None = None, task: str | None = None, details: dict[str, Any] | None = None, progress: float | None = None) -> AgentActivityEvent:
         """Publish a new agent activity event to all subscribers and update status state."""
         self.active_status = status
         if task is not None:
@@ -102,7 +103,7 @@ class AgentStatusStreamManager:
         """Remove WebSocket connection."""
         self.active_connections.discard(ws)
 
-    def get_snapshot(self) -> Dict[str, Any]:
+    def get_snapshot(self) -> dict[str, Any]:
         """Return current status state and recent activity history."""
         return {
             "status": self.active_status,

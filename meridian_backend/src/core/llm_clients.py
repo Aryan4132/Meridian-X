@@ -2,21 +2,20 @@
 llm_clients.py — Cached client instances and GPU resource tracking for local and cloud LLMs.
 """
 
-import os
-from typing import Dict, Any, Optional
+import time
+from typing import Any
+
 import ollama
 
-import time
-
-_cached_openai_clients: Dict[str, Any] = {}
-_cached_anthropic_clients: Dict[str, Any] = {}
-_cached_ollama_clients: Dict[str, Any] = {}
+_cached_openai_clients: dict[str, Any] = {}
+_cached_anthropic_clients: dict[str, Any] = {}
+_cached_ollama_clients: dict[str, Any] = {}
 
 _last_vram_query_time: float = 0.0
 _cached_vram_usage: float = 50.0
 
 
-def get_cached_openai_client(api_key: str, base_url: Optional[str] = None):
+def get_cached_openai_client(api_key: str, base_url: str | None = None):
     cache_key = f"{api_key}::{base_url or ''}"
     if cache_key not in _cached_openai_clients:
         from openai import OpenAI
@@ -41,7 +40,7 @@ def get_cached_ollama_client(host: str):
     return _cached_ollama_clients[host]
 
 
-def get_ollama_client(host: Optional[str] = None):
+def get_ollama_client(host: str | None = None):
     """Convenience accessor for primary Ollama client."""
     from database import get_ollama_client as _db_get_ollama_client
     return _db_get_ollama_client()

@@ -1,11 +1,11 @@
 # MERIDIAN-X SYSTEM ARCHITECTURE & TECHNICAL CONTEXT DOCUMENT
 
 > **Target Audience**: AI Agents, Technical Automation Parsers & Developers  
-> **Version**: `v0.1.8`  
+> **Version**: `v0.1.9`  
 > **Last Updated**: `2026-12-01`  
 > **Repository Roots**:  
-> Core Application: `c:/Users/aryan/OneDrive/Dokumen/Mini_Project/Meridian-X`  
-> Website/Marketing: `c:/Users/aryan/OneDrive/Dokumen/Mini_Project/meridian_website`  
+> Core Application: `.` (repository root)  
+> Website/Marketing: `../meridian_website`  
 
 ---
 

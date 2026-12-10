@@ -1,7 +1,8 @@
-import os
 import ast
 import logging
-from typing import Dict, List, Any, Set
+import os
+from typing import Any
+
 
 class DeepProjectContextEngine:
     """
@@ -11,14 +12,14 @@ class DeepProjectContextEngine:
     """
     def __init__(self, workspace_root: str):
         self.workspace_root = workspace_root
-        self.file_map: Dict[str, Dict[str, Any]] = {}
-        self.symbol_graph: Dict[str, Set[str]] = {}
+        self.file_map: dict[str, dict[str, Any]] = {}
+        self.symbol_graph: dict[str, set[str]] = {}
 
-    def scan_workspace(self) -> Dict[str, Any]:
+    def scan_workspace(self) -> dict[str, Any]:
         """Scans workspace python files and generates symbol connection graph."""
         file_count = 0
         total_symbols = 0
-        optimizations: List[Dict[str, Any]] = []
+        optimizations: list[dict[str, Any]] = []
 
         ignore_dirs = {'.git', '__pycache__', 'node_modules', '.venv', 'venv', 'env', '.env', 'dist', 'build', '.codegraph', 'target'}
         for root, dirs, files in os.walk(self.workspace_root):
@@ -55,14 +56,14 @@ class DeepProjectContextEngine:
             "suggestions": optimizations
         }
 
-    def _analyze_file(self, full_path: str, rel_path: str) -> Dict[str, Any]:
+    def _analyze_file(self, full_path: str, rel_path: str) -> dict[str, Any]:
         functions = []
         classes = []
         imports = []
         bare_excepts = 0
 
         try:
-            with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
+            with open(full_path, encoding="utf-8", errors="ignore") as f:
                 content = f.read()
 
             tree = ast.parse(content, filename=rel_path)
@@ -92,7 +93,7 @@ class DeepProjectContextEngine:
             "unused_imports": []
         }
 
-    def get_file_connections(self, target_file: str) -> Dict[str, Any]:
+    def get_file_connections(self, target_file: str) -> dict[str, Any]:
         """Returns connection graph for a target file."""
         data = self.file_map.get(target_file, {})
         imported_by = [

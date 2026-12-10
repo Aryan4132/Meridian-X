@@ -4,18 +4,19 @@ Supports full-duplex real-time communication between Meridian-X Mobile App (Taur
 and Meridian-X Backend over Local LAN (192.168.x.x) and Tailscale VPN (100.x.y.z & MagicDNS).
 """
 
-import os
 import json
-import time
 import logging
+import os
 import socket
-from typing import Dict, List, Any, Optional
+import time
+from typing import Any
+
 from fastapi import WebSocket
 
 logger = logging.getLogger("meridian.mobile_bridge")
 
 
-def collect_telemetry() -> Dict[str, Any]:
+def collect_telemetry() -> dict[str, Any]:
     """Builds a live telemetry snapshot for mobile clients (cpu/mem via psutil)."""
     cpu_pct = 0.0
     mem_mb = 0.0
@@ -35,7 +36,7 @@ def collect_telemetry() -> Dict[str, Any]:
     }
 
 
-def verify_mobile_ws_token(token: Optional[str]) -> bool:
+def verify_mobile_ws_token(token: str | None) -> bool:
     """Validates a mobile WebSocket ?token= against the API key (raw or SHA-256),
     custom pairing passwords, or the P2P pairing secret. A token is always
     required; there is no open-LAN mode."""
@@ -58,13 +59,13 @@ def verify_mobile_ws_token(token: Optional[str]) -> bool:
     return False
 
 
-def get_network_addresses(port: Optional[int] = None) -> Dict[str, Any]:
+def get_network_addresses(port: int | None = None) -> dict[str, Any]:
     """
     Detects active network interfaces to surface LAN IPs (192.168.x.x, 10.x.x.x, 172.16.x.x)
     and Tailscale mesh network IPs (100.x.y.z) & hostnames.
     """
     effective_port = port or int(os.getenv("PORT", "4132"))
-    addresses: Dict[str, Any] = {
+    addresses: dict[str, Any] = {
         "local_ips": [],
         "tailscale_ips": [],
         "hostname": socket.gethostname(),
@@ -161,10 +162,10 @@ class MobileConnectionManager:
     Provides message broadcasting, targeted commands, and telemetry streaming.
     """
     def __init__(self):
-        self.active_connections: List[WebSocket] = []
-        self.device_registry: Dict[str, Dict[str, Any]] = {}
+        self.active_connections: list[WebSocket] = []
+        self.device_registry: dict[str, dict[str, Any]] = {}
 
-    async def connect(self, websocket: WebSocket, device_id: Optional[str] = None):
+    async def connect(self, websocket: WebSocket, device_id: str | None = None):
         """Accepts and registers incoming WebSocket connection."""
         await websocket.accept()
         self.active_connections.append(websocket)
@@ -201,7 +202,7 @@ class MobileConnectionManager:
             del self.device_registry[dev_id]
             logger.info(f"📱 Mobile device disconnected: {dev_id}")
 
-    async def broadcast_to_mobile(self, message: Dict[str, Any]):
+    async def broadcast_to_mobile(self, message: dict[str, Any]):
         """Broadcasts a JSON message to all connected mobile devices."""
         if not self.active_connections:
             return
@@ -219,7 +220,7 @@ class MobileConnectionManager:
         for conn in disconnected:
             self.disconnect(conn)
 
-    async def send_to_device(self, device_id: str, message: Dict[str, Any]) -> bool:
+    async def send_to_device(self, device_id: str, message: dict[str, Any]) -> bool:
         """Sends a JSON message to a specific registered mobile device."""
         info = self.device_registry.get(device_id)
         if not info:
@@ -232,7 +233,7 @@ class MobileConnectionManager:
             self.disconnect(info["websocket"])
             return False
 
-    async def process_incoming_message(self, websocket: WebSocket, raw_text: str) -> Dict[str, Any]:
+    async def process_incoming_message(self, websocket: WebSocket, raw_text: str) -> dict[str, Any]:
         """Processes incoming text payload from mobile socket, returning echo/response."""
         try:
             data = json.loads(raw_text)
@@ -261,7 +262,7 @@ class MobileConnectionManager:
             "received": data
         }
 
-    async def _handle_confirmation_response(self, websocket: WebSocket, data: Dict[str, Any]) -> Dict[str, Any]:
+    async def _handle_confirmation_response(self, websocket: WebSocket, data: dict[str, Any]) -> dict[str, Any]:
         """Apply the phone's answer to a safety-gate approval it was sent.
 
         Only confirmations forwarded to this same socket can be answered, so a
@@ -285,7 +286,7 @@ class MobileConnectionManager:
         same event parsing as POST /api/chat."""
         import datetime
 
-        async def send(payload: Dict[str, Any]) -> bool:
+        async def send(payload: dict[str, Any]) -> bool:
             try:
                 await websocket.send_text(json.dumps(payload))
                 return True
@@ -311,7 +312,7 @@ class MobileConnectionManager:
             return
 
         try:
-            from database import get_user_profile, get_ollama_client_host
+            from database import get_ollama_client_host, get_user_profile
             from src.core.loop import run_react_agent_loop
 
             provider = get_user_profile("meridian_provider") or os.environ.get("MERIDIAN_PROVIDER") or "ollama"
@@ -389,20 +390,20 @@ class MobileConnectionManager:
             await send({"type": "agent_reply", "content": f"Mobile agent run failed: {e}"})
 
 
-def is_streaming_request(data: Dict[str, Any]) -> bool:
+def is_streaming_request(data: dict[str, Any]) -> bool:
     """True when a parsed WS payload needs multi-message streaming
     (handled via MobileConnectionManager.stream_user_prompt)."""
     return isinstance(data, dict) and data.get("type") == "user_prompt" and bool(str(data.get("content", "")).strip())
 
 
 # Confirmation id -> the mobile socket it was forwarded to.
-_forwarded_confirmations: Dict[str, Any] = {}
+_forwarded_confirmations: dict[str, Any] = {}
 
 # Singleton mobile connection manager
 mobile_manager = MobileConnectionManager()
 connected_clients = set()
 
-def broadcast_proactive_event_to_mobile(payload: Dict[str, Any]) -> int:
+def broadcast_proactive_event_to_mobile(payload: dict[str, Any]) -> int:
     """Dispatches proactive event notification and action pills to all connected mobile clients."""
     if not connected_clients:
         return 0
@@ -413,8 +414,8 @@ def broadcast_proactive_event_to_mobile(payload: Dict[str, Any]) -> int:
         try:
             send_fn = getattr(client, "send_text", None)
             if send_fn:
-                import inspect
                 import asyncio
+                import inspect
                 res = send_fn(text_data)
                 if inspect.isawaitable(res):
                     async def _await_res(aw):

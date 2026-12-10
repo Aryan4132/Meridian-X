@@ -1,29 +1,22 @@
+import asyncio
+import json
 import logging
 import os
-import json
-import asyncio
-from typing import Optional, List, Tuple, Any, Dict
-from fastapi import APIRouter, HTTPException, Depends
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from typing import Any
 
-from src.api.deps import (
-    ChatRequest,
-    ModelSettings,
-    check_shortcut_command,
-    sync_model_settings
-)
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
 from database import (
-    get_user_profile,
-    get_ollama_client_host,
     add_to_task_log,
+    clear_conversations,
     get_conversation_history,
-    clear_conversations
+    get_ollama_client_host,
+    get_user_profile,
 )
-from src.core.loop import (
-    run_react_agent_loop,
-    approve_confirmation
-)
+from src.api.deps import ChatRequest, ModelSettings, check_shortcut_command, sync_model_settings
+from src.core.loop import approve_confirmation, run_react_agent_loop
 
 router = APIRouter(tags=["chat"])
 
@@ -36,16 +29,16 @@ class RollbackRequest(BaseModel):
 
 class ExportRequest(BaseModel):
     path: str
-    format: Optional[str] = "md"
+    format: str | None = "md"
 
 class UndoReq(BaseModel):
-    action_id: Optional[str] = None
+    action_id: str | None = None
 
 
-def parse_sse_events_for_chat(events: Any) -> Tuple[str, List[Dict[str, Any]]]:
+def parse_sse_events_for_chat(events: Any) -> tuple[str, list[dict[str, Any]]]:
     """Parses a sequence of SSE strings and reconstructs conversational text and thoughts."""
     accumulated_text = ""
-    thoughts: List[Dict[str, Any]] = []
+    thoughts: list[dict[str, Any]] = []
 
     for event_str in events:
         blocks = event_str.split("\n\n")
@@ -285,7 +278,7 @@ def chat_clear():
     return {"status": "success", "message": "Conversation history cleared."}
 
 @router.get("/api/chat/history")
-def chat_history(limit: Optional[int] = 50):
+def chat_history(limit: int | None = 50):
     try:
         history = get_conversation_history(limit=limit or 50)
         formatted_history = []
@@ -328,7 +321,7 @@ def session_export(request: ExportRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/api/action/journal")
-def get_action_journal_api(limit: Optional[int] = 20):
+def get_action_journal_api(limit: int | None = 20):
     """BUTLER-14: List recent reversible actions in action journal."""
     from src.core.action_journal import global_action_journal
     actions = global_action_journal.get_recent_actions(limit=limit or 20)

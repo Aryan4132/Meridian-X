@@ -1,36 +1,34 @@
 import logging
 import os
-import time
 import subprocess
+
 import psutil
 import pyperclip
-import sys
-
-
-
 
 # --- Window tools live in system_windows.py (re-exported here for compat) ---
 from src.tools.system_windows import (
-    _escape_applescript,
-    CrossPlatformWindow,
-    list_windows,
-    _find_window,
-    focus_window,
-    apply_workspace_preset,
-    control_media_playback,
-    control_smart_home_device,
-    resize_window,
-    move_window,
-    minimize_window,
-    maximize_window,
-    close_window,
-    get_active_window,
-    wait_for_window,
-    open_app,
-    open_file,
-    open_url_in_browser,
-    close_app,
-)  # noqa: F401
+    CrossPlatformWindow,  # noqa: F401
+    _escape_applescript,  # noqa: F401
+    _find_window,  # noqa: F401
+    apply_workspace_preset,  # noqa: F401
+    close_app,  # noqa: F401
+    close_window,  # noqa: F401
+    control_media_playback,  # noqa: F401
+    control_smart_home_device,  # noqa: F401
+    focus_window,  # noqa: F401
+    get_active_window,  # noqa: F401
+    list_windows,  # noqa: F401
+    maximize_window,  # noqa: F401
+    minimize_window,  # noqa: F401
+    move_window,  # noqa: F401
+    open_app,  # noqa: F401
+    open_file,  # noqa: F401
+    open_url_in_browser,  # noqa: F401
+    resize_window,  # noqa: F401
+    wait_for_window,  # noqa: F401
+)
+
+
 def get_system_info() -> str:
     cpu = psutil.cpu_percent(interval=0.1)
     ram = psutil.virtual_memory()

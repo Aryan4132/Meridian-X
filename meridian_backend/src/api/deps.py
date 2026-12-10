@@ -1,40 +1,45 @@
-import os
-import time
-import json
-import hmac
 import hashlib
-import subprocess
+import hmac
 import logging
-from typing import Optional, Dict, Any, List
+import os
+import subprocess
+import time
+
 from pydantic import BaseModel, Field
 from slowapi import Limiter
 from slowapi.util import get_remote_address
-from database import save_user_profile
 
+from database import save_user_profile
 from src.core.logger import get_logger
+from src.db.profile import (
+    ENV_KEY_MAP,  # noqa: F401
+    is_masked_secret,
+    is_sensitive_profile_key,  # noqa: F401
+    mask_secret,  # noqa: F401
+)
 
 logger = get_logger("deps")
 limiter = Limiter(key_func=get_remote_address)
 
 class ModelSettings(BaseModel):
     modelSource: str = Field(..., max_length=100)
-    apiProvider: Optional[str] = Field(None, max_length=100)
+    apiProvider: str | None = Field(None, max_length=100)
     selectedModel: str = Field(..., max_length=200)
     brainModel: str = Field(..., max_length=200)
     ocrModel: str = Field(..., max_length=200)
-    openaiKey: Optional[str] = Field(None, max_length=500)
-    anthropicKey: Optional[str] = Field(None, max_length=500)
-    geminiKey: Optional[str] = Field(None, max_length=500)
-    deepseekKey: Optional[str] = Field(None, max_length=500)
+    openaiKey: str | None = Field(None, max_length=500)
+    anthropicKey: str | None = Field(None, max_length=500)
+    geminiKey: str | None = Field(None, max_length=500)
+    deepseekKey: str | None = Field(None, max_length=500)
 
 class ChatRequest(BaseModel):
     prompt: str = Field(..., max_length=50000)
-    modelSettings: Optional[ModelSettings] = None
+    modelSettings: ModelSettings | None = None
 
 class TTSRequest(BaseModel):
     text: str
-    voice: Optional[str] = "M1"
-    lang: Optional[str] = "na"
+    voice: str | None = "M1"
+    lang: str | None = "na"
 
 def update_local_env_file(key: str, val: str) -> None:
     env_vars = {}
@@ -42,7 +47,7 @@ def update_local_env_file(key: str, val: str) -> None:
     
     if os.path.exists(env_path):
         try:
-            with open(env_path, "r", encoding="utf-8") as f:
+            with open(env_path, encoding="utf-8") as f:
                 for line in f:
                     line = line.strip()
                     if line and not line.startswith("#") and "=" in line:
@@ -61,6 +66,15 @@ def update_local_env_file(key: str, val: str) -> None:
     except Exception as e:
         logger.error(f"Failed to write to .env file: {e}")
 
+def _sync_secret_setting(profile_key: str, env_key: str, raw_value: str | None) -> None:
+    if not raw_value:
+        return
+    cleaned = raw_value.strip()
+    if not cleaned or is_masked_secret(cleaned):
+        return
+    save_user_profile(profile_key, cleaned)
+    os.environ[env_key] = cleaned
+
 def sync_model_settings(modelSettings: ModelSettings) -> None:
     if modelSettings.apiProvider and modelSettings.apiProvider.strip():
         save_user_profile("meridian_provider", modelSettings.apiProvider.strip())
@@ -71,25 +85,14 @@ def sync_model_settings(modelSettings: ModelSettings) -> None:
         save_user_profile("meridian_model", modelSettings.selectedModel.strip())
         os.environ["MERIDIAN_MODEL"] = modelSettings.selectedModel.strip()
         update_local_env_file("MERIDIAN_MODEL", modelSettings.selectedModel.strip())
-        
-    if modelSettings.openaiKey and modelSettings.openaiKey.strip():
-        save_user_profile("openai_key", modelSettings.openaiKey.strip())
-        os.environ["OPENAI_API_KEY"] = modelSettings.openaiKey.strip()
-        update_local_env_file("OPENAI_API_KEY", modelSettings.openaiKey.strip())
-    if modelSettings.anthropicKey and modelSettings.anthropicKey.strip():
-        save_user_profile("anthropic_key", modelSettings.anthropicKey.strip())
-        os.environ["ANTHROPIC_API_KEY"] = modelSettings.anthropicKey.strip()
-        update_local_env_file("ANTHROPIC_API_KEY", modelSettings.anthropicKey.strip())
-    if modelSettings.geminiKey and modelSettings.geminiKey.strip():
-        save_user_profile("gemini_key", modelSettings.geminiKey.strip())
-        os.environ["GEMINI_API_KEY"] = modelSettings.geminiKey.strip()
-        update_local_env_file("GEMINI_API_KEY", modelSettings.geminiKey.strip())
-    if modelSettings.deepseekKey and modelSettings.deepseekKey.strip():
-        save_user_profile("deepseek_key", modelSettings.deepseekKey.strip())
-        os.environ["DEEPSEEK_API_KEY"] = modelSettings.deepseekKey.strip()
-        update_local_env_file("DEEPSEEK_API_KEY", modelSettings.deepseekKey.strip())
 
-def check_shortcut_command(prompt: str) -> Optional[dict]:
+    # Secrets stay in encrypted SQLite profile + in-memory os.environ (never plaintext .env)
+    _sync_secret_setting("openai_key", "OPENAI_API_KEY", modelSettings.openaiKey)
+    _sync_secret_setting("anthropic_key", "ANTHROPIC_API_KEY", modelSettings.anthropicKey)
+    _sync_secret_setting("gemini_key", "GEMINI_API_KEY", modelSettings.geminiKey)
+    _sync_secret_setting("deepseek_key", "DEEPSEEK_API_KEY", modelSettings.deepseekKey)
+
+def check_shortcut_command(prompt: str) -> dict | None:
     p = prompt.strip().lower().strip(".?!")
     
     if p in ["run tests", "run test", "execute tests", "test codebase", "run unit tests", "test"]:
@@ -140,7 +143,7 @@ def run_pip_audit_vulnerability_scanner() -> dict:
     except Exception:
         return {"status": "skipped", "reason": "pip-audit package not installed"}
 
-def configure_localhost_tls_cert() -> Optional[Dict[str, str]]:
+def configure_localhost_tls_cert() -> dict[str, str] | None:
     """Generates self-signed localhost TLS certificate for HTTPS server (SEC-19)."""
     try:
         import trustme  # type: ignore
@@ -159,88 +162,106 @@ def configure_localhost_tls_cert() -> Optional[Dict[str, str]]:
         logging.warning(f"Self-signed TLS certificate generation disabled: {err}")
         return None
 
-ENV_KEY_MAP = {
-    "ollama_host": "OLLAMA_HOST",
-    "groq_key": "GROQ_API_KEY",
-    "openrouter_key": "OPENROUTER_API_KEY",
-    "mistral_key": "MISTRAL_API_KEY",
-    "openai_key": "OPENAI_API_KEY",
-    "anthropic_key": "ANTHROPIC_API_KEY",
-    "gemini_key": "GEMINI_API_KEY",
-    "deepseek_key": "DEEPSEEK_API_KEY",
-    "tavily_key": "TAVILY_API_KEY",
-    "discord_token": "DISCORD_BOT_TOKEN",
-    "telegram_token": "TELEGRAM_BOT_TOKEN",
-    "telegram_chat_id": "TELEGRAM_CHAT_ID",
-    "meridian_provider": "MERIDIAN_PROVIDER",
-    "meridian_model": "MERIDIAN_MODEL",
-    "meridian_vision_model": "MERIDIAN_VISION_MODEL",
-    "meridian_auditor_model": "MERIDIAN_AUDITOR_MODEL",
-    "embedding_model": "EMBEDDING_MODEL",
-    "meridian_voice": "MERIDIAN_VOICE",
-    "wakeword_threshold": "WAKEWORD_THRESHOLD",
-    "wakeword_model_filename": "WAKEWORD_MODEL_FILENAME",
-    "wakeword_phrase": "WAKEWORD_PHRASE",
-    "stt_model_size": "STT_MODEL_SIZE",
-    "stt_silence_timeout": "STT_SILENCE_TIMEOUT",
-    "stt_vad_threshold": "STT_VAD_THRESHOLD",
-    "stt_max_duration": "STT_MAX_DURATION",
-    "browser_viewport_width": "BROWSER_VIEWPORT_WIDTH",
-    "browser_viewport_height": "BROWSER_VIEWPORT_HEIGHT",
-    "cpu_warn_threshold": "CPU_WARN_THRESHOLD",
-    "ram_warn_threshold": "RAM_WARN_THRESHOLD",
-    "disk_warn_threshold": "DISK_WARN_THRESHOLD",
-    "distraction_sites": "DISTRACTION_SITES",
-    "smtp_server": "SMTP_SERVER",
-    "smtp_port": "SMTP_PORT",
-    "smtp_email": "SMTP_EMAIL",
-    "smtp_password": "SMTP_PASSWORD",
-    "imap_server": "IMAP_SERVER",
-    "mongodb_uri": "MONGODB_URI",
-    "meridian_log_level": "MERIDIAN_LOG_LEVEL"
-}
+# ENV_KEY_MAP is imported from src.db.profile as single source of truth.
+
+def _get_port_listeners(port: int) -> list[tuple]:
+    """Return [(pid, proc_name, cmdline)] for processes listening on `port`."""
+    import platform
+    my_pid = os.getpid()
+    listeners: list[tuple] = []
+    if platform.system() == "Windows":
+        try:
+            ps_script = (
+                f"$pids = Get-NetTCPConnection -LocalPort {int(port)} -State Listen -ErrorAction SilentlyContinue "
+                "| Select-Object -ExpandProperty OwningProcess -Unique; "
+                "foreach ($p in $pids) { "
+                "$proc = Get-CimInstance Win32_Process -Filter \"ProcessId=$p\" -ErrorAction SilentlyContinue; "
+                "if ($proc) { Write-Output \"$p`t$($proc.Name)`t$($proc.CommandLine)\" } "
+                "else { Write-Output \"$p`t`t\" } }"
+            )
+            out = subprocess.run(
+                ["powershell", "-NoProfile", "-Command", ps_script],
+                capture_output=True, text=True, shell=False, timeout=5,
+            )
+            for line in out.stdout.splitlines():
+                parts = line.split("\t", 2)
+                if parts and parts[0].strip().isdigit():
+                    pid = int(parts[0].strip())
+                    if pid > 0 and pid != my_pid:
+                        name = parts[1].strip() if len(parts) > 1 else ""
+                        cmdline = parts[2].strip() if len(parts) > 2 else ""
+                        listeners.append((pid, name, cmdline))
+        except Exception as err:
+            logger.debug(f"Windows port inspection failed: {err}")
+    else:
+        try:
+            out = subprocess.run(
+                ["lsof", "-nP", f"-iTCP:{int(port)}", "-sTCP:LISTEN", "-Fp"],
+                capture_output=True, text=True, shell=False, timeout=5,
+            )
+            for line in out.stdout.splitlines():
+                if line.startswith("p") and line[1:].isdigit():
+                    pid = int(line[1:])
+                    if pid > 0 and pid != my_pid:
+                        ps_out = subprocess.run(
+                            ["ps", "-p", str(pid), "-o", "comm=,args="],
+                            capture_output=True, text=True, shell=False, timeout=3,
+                        )
+                        parts = ps_out.stdout.strip().split(None, 1)
+                        name = parts[0] if parts else ""
+                        cmdline = parts[1] if len(parts) > 1 else name
+                        listeners.append((pid, name, cmdline))
+        except Exception as err:
+            logger.debug(f"POSIX port inspection failed: {err}")
+    return listeners
+
+
+def _is_meridian_listener(proc_name: str, cmdline: str) -> bool:
+    haystack = f"{proc_name} {cmdline}".lower()
+    return any(
+        marker in haystack
+        for marker in ("meridian", "api.py", "api.exe", "mobile_bridge_service")
+    )
+
 
 def ensure_port_available(port: int, host: str = "127.0.0.1") -> bool:
-    import socket
-    import subprocess
     import platform
-    import time
+    import signal
+    import socket
+
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.settimeout(0.3)
-            res = s.connect_ex((host, port))
-            if res != 0:
+            if s.connect_ex((host, port)) != 0:
                 return True
     except Exception:
         return True
 
-    print(f"[Port Recovery] Port {port} is already occupied. Attempting to release conflicting listener...")
-    my_pid = os.getpid()
-    if platform.system() == "Windows":
+    listeners = _get_port_listeners(port)
+    if not listeners:
+        logger.warning(f"[Port Recovery] Port {port} is occupied by an unknown listener; refusing blind termination.")
+        return False
+
+    force_kill = os.environ.get("MERIDIAN_AUTO_KILL_PORT", "").strip() == "1"
+    for pid, proc_name, cmdline in listeners:
+        if not force_kill and not _is_meridian_listener(proc_name, cmdline):
+            logger.warning(
+                f"[Port Recovery] Port {port} is occupied by non-Meridian process '{proc_name or pid}' (PID {pid}). "
+                "Refusing to terminate (set MERIDIAN_AUTO_KILL_PORT=1 to override)."
+            )
+            return False
+
+    for pid, proc_name, _ in listeners:
+        print(f"[Port Recovery] Terminating stale Meridian listener '{proc_name}' PID {pid} on port {port}...")
         try:
-            cmd = [
-                "powershell",
-                "-NoProfile",
-                "-Command",
-                f"Get-NetTCPConnection -LocalPort {port} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess",
-            ]
-            out = subprocess.run(cmd, capture_output=True, text=True, shell=False, timeout=5)
-            pids = set()
-            for line in out.stdout.split():
-                if line.strip().isdigit():
-                    pids.add(int(line.strip()))
-            for pid in pids:
-                if pid and pid != my_pid:
-                    print(f"[Port Recovery] Terminating conflicting process PID {pid} on port {port}...")
-                    subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True, shell=False)
-            time.sleep(1.0)
+            if platform.system() == "Windows":
+                subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True, shell=False, timeout=5)
+            else:
+                os.kill(pid, signal.SIGTERM)
         except Exception as err:
-            print(f"[Port Recovery] Windows port clearance failed: {err}")
-    else:
-        try:
-            subprocess.run(["fuser", "-k", f"{port}/tcp"], capture_output=True, shell=False)
-            time.sleep(0.5)
-        except Exception as err:
-            print(f"[Port Recovery] POSIX port clearance failed: {err}")
+            logger.warning(f"[Port Recovery] Failed terminating PID {pid}: {err}")
+            return False
+
+    time.sleep(0.5)
     return True
 

@@ -1,10 +1,11 @@
 import logging
-import httpx
 import os
 import time
-from typing import Dict, Any, Optional
+from typing import Any
 
-_LOCATION_CACHE: Dict[str, Any] = {}
+import httpx
+
+_LOCATION_CACHE: dict[str, Any] = {}
 _CACHE_EXPIRY = 3600  # 1 hour cache TTL
 
 DEFAULT_LOCATION = {
@@ -40,7 +41,7 @@ WEATHER_CODE_MAP = {
 }
 
 
-def resolve_location() -> Dict[str, Any]:
+def resolve_location() -> dict[str, Any]:
     """
     Resolves the current location using IP geo-location APIs with caching and fallback.
     """
@@ -101,7 +102,7 @@ def resolve_location() -> Dict[str, Any]:
     return DEFAULT_LOCATION
 
 
-def get_localized_weather(city: Optional[str] = None) -> str:
+def get_localized_weather(city: str | None = None) -> str:
     """
     Fetches real-time weather information for the resolved or specified city.
     """
@@ -141,7 +142,7 @@ def get_localized_weather(city: Optional[str] = None) -> str:
     return f"Weather information currently unavailable for {target_city}."
 
 
-def bias_query_spatially(query: str, location: Optional[Dict[str, Any]] = None) -> str:
+def bias_query_spatially(query: str, location: dict[str, Any] | None = None) -> str:
     """
     Biases search or query with spatial context (city/region) if local intent is detected.
     """

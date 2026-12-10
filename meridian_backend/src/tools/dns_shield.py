@@ -6,17 +6,16 @@ build — this tool reports live system state only, never fabricated coverage.
 """
 
 import os
-import re
 import socket
 import time
-from typing import Dict, Any, List
+from typing import Any
 
 
-def _parse_hosts_file(hosts_path: str) -> List[Dict[str, str]]:
+def _parse_hosts_file(hosts_path: str) -> list[dict[str, str]]:
     """Returns active (non-comment, non-blank) hosts entries."""
-    entries: List[Dict[str, str]] = []
+    entries: list[dict[str, str]] = []
     try:
-        with open(hosts_path, "r", encoding="utf-8", errors="ignore") as f:
+        with open(hosts_path, encoding="utf-8", errors="ignore") as f:
             for line in f:
                 line = line.split("#", 1)[0].strip()
                 if not line:
@@ -29,9 +28,9 @@ def _parse_hosts_file(hosts_path: str) -> List[Dict[str, str]]:
     return entries
 
 
-def _find_suspicious_redirects(entries: List[Dict[str, str]]) -> List[str]:
+def _find_suspicious_redirects(entries: list[dict[str, str]]) -> list[str]:
     """Flags entries mapping well-known domains to non-local IPs."""
-    suspicious: List[str] = []
+    suspicious: list[str] = []
     local_ips = {"127.0.0.1", "::1", "0.0.0.0"}
     watched = (
         "google", "microsoft", "apple", "facebook", "amazon", "github",
@@ -65,7 +64,7 @@ def audit_dns_health() -> str:
 
     # 2. Hosts-file integrity (real parse, not a hardcoded verdict)
     hosts_status = "Default System Config"
-    suspicious: List[str] = []
+    suspicious: list[str] = []
     try:
         entries = _parse_hosts_file(hosts_path)
         mtime = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(os.path.getmtime(hosts_path)))

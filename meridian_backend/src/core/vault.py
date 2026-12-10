@@ -1,14 +1,16 @@
+import base64
+import hashlib
+import json
 import logging
 import os
-import json
-import base64
-import time as _time
-import hashlib
 import threading
-from typing import Dict, Optional, List, Any
+import time as _time
+from typing import Any
+
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-from cryptography.hazmat.primitives import hashes
+
 
 # ---------------------------------------------------------------------------
 # Key Derivation
@@ -50,7 +52,7 @@ def _derive_key(passphrase: str, salt: bytes, kdf_type: str = "argon2id") -> byt
 # ---------------------------------------------------------------------------
 _cache_lock = threading.Lock()
 # Stores: {cache_key: (derived_key, expires_at)}
-_key_cache: Dict[str, tuple] = {}
+_key_cache: dict[str, tuple] = {}
 _CACHE_TTL = 300  # 5 minutes
 _VAULT_FROZEN = False
 
@@ -135,15 +137,15 @@ from src.core.config import VAULT_FILE
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
-def save_secret(key: str, value: str, passphrase: Optional[str] = None) -> str:
+def save_secret(key: str, value: str, passphrase: str | None = None) -> str:
     """Encrypt and persist a secret into the vault."""
     passphrase = _resolve_passphrase(passphrase)
     # 1. Load existing secrets if vault file exists
-    secrets: Dict[str, str] = {}
+    secrets: dict[str, str] = {}
     if os.path.exists(VAULT_FILE):
         is_valid_json = False
         try:
-            with open(VAULT_FILE, "r", encoding="utf-8") as f:
+            with open(VAULT_FILE, encoding="utf-8") as f:
                 payload = json.load(f)
             if isinstance(payload, dict) and "salt" in payload and "nonce" in payload and "ciphertext" in payload:
                 is_valid_json = True
@@ -185,7 +187,7 @@ def save_secret(key: str, value: str, passphrase: Optional[str] = None) -> str:
     return f"Successfully saved secret key '{key}' in encrypted vault."
 
 
-def get_secret(key: str, passphrase: Optional[str] = None) -> Optional[str]:
+def get_secret(key: str, passphrase: str | None = None) -> str | None:
     """Decrypt vault and return the value for `key`, or None if missing."""
     if _VAULT_FROZEN:
         raise PermissionError("Vault is frozen due to Emergency Lockdown.")
@@ -203,7 +205,7 @@ vault_set = save_secret
 vault_get = get_secret
 
 
-def delete_secret(key: str, passphrase: Optional[str] = None) -> bool:
+def delete_secret(key: str, passphrase: str | None = None) -> bool:
     """Removes a key from the encrypted vault if present."""
     secrets = load_all_secrets(passphrase)
     if key in secrets:
@@ -231,14 +233,14 @@ def delete_secret(key: str, passphrase: Optional[str] = None) -> bool:
 
 
 
-def load_all_secrets(passphrase: Optional[str] = None) -> Dict[str, str]:
+def load_all_secrets(passphrase: str | None = None) -> dict[str, str]:
     """Decrypt and return all secrets from the vault file."""
     if not os.path.exists(VAULT_FILE):
         return {}
 
     passphrase = _resolve_passphrase(passphrase)
 
-    with open(VAULT_FILE, "r", encoding="utf-8") as f:
+    with open(VAULT_FILE, encoding="utf-8") as f:
         payload = json.load(f)
 
     salt = base64.b64decode(payload["salt"])
@@ -274,9 +276,9 @@ def get_vault_passphrase() -> str:
     Derives a machine-bound master passphrase using OS Keyring (Windows Credential Locker,
     macOS Keychain, Linux SecretService) with HMAC-SHA256 fallback (SEC-05).
     """
+    import getpass
     import hmac
     import platform
-    import getpass
 
     # 1. Check OS Keyring for hardware/credential locker stored master key
     try:
@@ -307,7 +309,7 @@ def get_vault_passphrase() -> str:
     return derived_key
 
 
-def _resolve_passphrase(passphrase: Optional[str] = None) -> str:
+def _resolve_passphrase(passphrase: str | None = None) -> str:
     """Helper to return supplied passphrase or default machine-bound passphrase."""
     if passphrase and passphrase != "DEFAULT_VAULT_PASS":
         return passphrase
@@ -324,7 +326,7 @@ def save_custom_key(
     base_url: str = "",
     category: str = "LLM Provider",
     passphrase: str = "DEFAULT_VAULT_PASS"
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Saves a structured custom API key entry into the encrypted vault."""
     env_var_clean = env_var.strip().upper()
     keys_metadata = get_custom_keys_dict(passphrase)
@@ -347,7 +349,7 @@ def save_custom_key(
     return {"status": "success", "env_var": env_var_clean, "name": name}
 
 
-def get_custom_keys_dict(passphrase: str = "DEFAULT_VAULT_PASS") -> Dict[str, Dict[str, Any]]:
+def get_custom_keys_dict(passphrase: str = "DEFAULT_VAULT_PASS") -> dict[str, dict[str, Any]]:
     """Returns the internal dictionary of custom API key entries."""
     raw_json = get_secret("__CUSTOM_KEYS_METADATA__", passphrase)
     if not raw_json:
@@ -358,7 +360,7 @@ def get_custom_keys_dict(passphrase: str = "DEFAULT_VAULT_PASS") -> Dict[str, Di
         return {}
 
 
-def list_custom_keys(passphrase: str = "DEFAULT_VAULT_PASS", include_secrets: bool = False) -> List[Dict[str, Any]]:
+def list_custom_keys(passphrase: str = "DEFAULT_VAULT_PASS", include_secrets: bool = False) -> list[dict[str, Any]]:
     """Lists registered custom API key entries, optionally masking raw key strings."""
     keys_dict = get_custom_keys_dict(passphrase)
     result = []

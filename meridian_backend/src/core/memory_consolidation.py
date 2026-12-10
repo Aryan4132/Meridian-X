@@ -1,9 +1,8 @@
-import os
 import logging
-import asyncio
-import json
+import os
 import time
-from typing import Dict, Any, List, Optional
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
@@ -14,25 +13,25 @@ class MemoryNode(BaseModel):
     content: str
     confidence: float = 0.9
     created_at: float = Field(default_factory=time.time)
-    source_session: Optional[str] = None
-    tags: List[str] = []
+    source_session: str | None = None
+    tags: list[str] = []
 
 class ConsolidationRequest(BaseModel):
-    session_id: Optional[str] = None
-    messages: List[Dict[str, str]] = []
+    session_id: str | None = None
+    messages: list[dict[str, str]] = []
     auto_prune_duplicates: bool = True
 
 class ConsolidationResult(BaseModel):
     summary: str
-    key_topics: List[str]
-    extracted_nodes: List[MemoryNode]
+    key_topics: list[str]
+    extracted_nodes: list[MemoryNode]
     messages_processed: int
     consolidated_at: float = Field(default_factory=time.time)
 
 class MemoryConsolidationEngine:
     """Handles conversation summarization, semantic entity extraction, and memory consolidation into long-term storage."""
 
-    def __init__(self, db_path: Optional[str] = None):
+    def __init__(self, db_path: str | None = None):
         data_dir = os.environ.get("MERIDIAN_DATA_DIR")
         if db_path:
             self.db_path = db_path
@@ -40,9 +39,9 @@ class MemoryConsolidationEngine:
             self.db_path = os.path.join(data_dir, "meridian_memory", "memory.db")
         else:
             self.db_path = os.path.join(os.path.dirname(__file__), "..", "..", "meridian_memory", "memory.db")
-        self._history: List[ConsolidationResult] = []
+        self._history: list[ConsolidationResult] = []
 
-    def summarize_messages(self, messages: List[Dict[str, str]]) -> Dict[str, Any]:
+    def summarize_messages(self, messages: list[dict[str, str]]) -> dict[str, Any]:
         """Generate structured summary and key points from a list of user/assistant messages."""
         if not messages:
             return {
@@ -95,7 +94,7 @@ class MemoryConsolidationEngine:
         """Run full consolidation pipeline on provided messages or active session."""
         summary_info = self.summarize_messages(request.messages)
 
-        extracted_nodes: List[MemoryNode] = []
+        extracted_nodes: list[MemoryNode] = []
         node_id_counter = int(time.time() * 1000)
 
         for fact in summary_info["user_facts"]:
@@ -141,7 +140,7 @@ class MemoryConsolidationEngine:
         logger.info(f"Consolidated {len(request.messages)} messages into {len(extracted_nodes)} memory nodes.")
         return result
 
-    def get_status(self) -> Dict[str, Any]:
+    def get_status(self) -> dict[str, Any]:
         """Return memory consolidation metrics."""
         total_runs = len(self._history)
         total_nodes = sum(len(r.extracted_nodes) for r in self._history)

@@ -1,14 +1,14 @@
+import logging
 import os
+import platform
 import shutil
 import subprocess
 import webbrowser
-import logging
-import platform
-from typing import Dict, List, Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PRESETS: Dict[str, Dict[str, Any]] = {
+DEFAULT_PRESETS: dict[str, dict[str, Any]] = {
     "coding": {
         "apps": ["code"],
         "docker": True,
@@ -42,18 +42,18 @@ class WorkspaceOrchestrator:
     """
     def __init__(self, workspace_root: str):
         self.workspace_root = workspace_root
-        self._presets: Dict[str, Dict[str, Any]] = dict(DEFAULT_PRESETS)
-        self._active_processes: List[subprocess.Popen] = []
+        self._presets: dict[str, dict[str, Any]] = dict(DEFAULT_PRESETS)
+        self._active_processes: list[subprocess.Popen] = []
 
-    def register_preset(self, name: str, config: Dict[str, Any]) -> None:
+    def register_preset(self, name: str, config: dict[str, Any]) -> None:
         """Registers or overrides a named workspace preset."""
         self._presets[name.lower()] = config
 
-    def get_presets(self) -> List[str]:
+    def get_presets(self) -> list[str]:
         """Lists all registered preset names."""
         return list(self._presets.keys())
 
-    def launch_preset(self, preset_name: str = "coding") -> Dict[str, Any]:
+    def launch_preset(self, preset_name: str = "coding") -> dict[str, Any]:
         """Launches a full developer workspace environment."""
         p_name = (preset_name or "coding").lower()
         preset_cfg = self._presets.get(p_name, self._presets["coding"])
@@ -105,8 +105,9 @@ class WorkspaceOrchestrator:
         doc_urls = preset_cfg.get("docs", [])
         if doc_urls:
             try:
-                for url in doc_urls:
-                    webbrowser.open(url)
+                if os.environ.get("TESTING") != "true":
+                    for url in doc_urls:
+                        webbrowser.open(url)
                 results["actions"].append({"app": "Browser Docs", "status": "opened", "urls": doc_urls})
             except Exception as e:
                 results["actions"].append({"app": "Browser Docs", "status": "failed", "error": str(e)})
@@ -115,14 +116,15 @@ class WorkspaceOrchestrator:
         media_url = preset_cfg.get("media")
         if media_url:
             try:
-                webbrowser.open(media_url)
+                if os.environ.get("TESTING") != "true":
+                    webbrowser.open(media_url)
                 results["actions"].append({"app": "Media Focus", "status": "opened", "url": media_url})
             except Exception as e:
                 results["actions"].append({"app": "Media Focus", "status": "failed", "error": str(e)})
 
         return results
 
-    def stop_preset(self, preset_name: Optional[str] = None) -> Dict[str, Any]:
+    def stop_preset(self, preset_name: str | None = None) -> dict[str, Any]:
         """Stops active spawned processes and tears down services."""
         stopped = 0
         errors = []
@@ -141,7 +143,7 @@ class WorkspaceOrchestrator:
         docker_compose_path = os.path.join(self.workspace_root, "docker-compose.yml")
         if shutil.which("docker") and os.path.exists(docker_compose_path):
             try:
-                subprocess.run(["docker", "compose", "down"], cwd=self.workspace_root, shell=True, timeout=10)
+                subprocess.run(["docker", "compose", "down"], cwd=self.workspace_root, shell=False, timeout=10)
             except Exception as e:
                 logger.warning(f"Error stopping docker-compose: {e}")
 

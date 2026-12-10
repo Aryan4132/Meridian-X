@@ -3,7 +3,6 @@ checkpoints.py — Automatic git snapshots and rollback management for mutating 
 """
 
 import asyncio
-from typing import Optional, Dict, Any
 
 CODE_MODIFYING_TOOLS = {
     "write_file",
@@ -14,7 +13,7 @@ CODE_MODIFYING_TOOLS = {
 }
 
 
-async def create_tool_checkpoint(tool_name: str, tool_run_id: str) -> Optional[str]:
+async def create_tool_checkpoint(tool_name: str, tool_run_id: str) -> str | None:
     """Creates a git checkpoint before executing any code-modifying tool."""
     if tool_name in CODE_MODIFYING_TOOLS:
         try:

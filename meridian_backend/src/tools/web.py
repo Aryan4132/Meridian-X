@@ -1,16 +1,19 @@
 import logging
-import httpx
 import os
-from typing import Dict, Any
+
+import httpx
 
 from src.tools.web_scraper import _is_public_http_url, sanitize_web_content_injection  # noqa: F401
+
 
 def _get_tavily_key() -> str:
     """Reads the Tavily API key from SQLite profile (set in Settings UI) or environment."""
     key = os.environ.get("TAVILY_API_KEY", "")
     if not key:
         try:
-            import sqlite3, json as _json, pathlib
+            import json as _json
+            import pathlib
+            import sqlite3
             db_candidates = [
                 pathlib.Path(__file__).parent.parent.parent.parent / "meridian_memory" / "metadata.db",
                 pathlib.Path.cwd() / "meridian_memory" / "metadata.db",
@@ -156,9 +159,10 @@ def download_file(url: str, dest: str) -> str:
 
 def autonomous_research(topic: str, max_depth: int = 3) -> str:
     """Perform a fully autonomous search and reading crawl using DuckDuckGo to compile a research report."""
-    import re
     import concurrent.futures
-    from database import ingest_into_knowledge_base, get_ollama_client
+    import re
+
+    from database import get_ollama_client, ingest_into_knowledge_base
     
     print(f"[Research Agent] Searching web for topic: '{topic}'...")
     search_results = search_web(topic)
@@ -272,8 +276,9 @@ def search_news(query: str) -> str:
 
 def ingest_url(url: str) -> str:
     """Fetches a webpage, cleans its HTML content, and indexes it into the Turbovec knowledge base."""
-    from database import ingest_into_knowledge_base
     import time
+
+    from database import ingest_into_knowledge_base
     try:
         html = fetch_page(url)
         if not html or html.strip().startswith("Error"):

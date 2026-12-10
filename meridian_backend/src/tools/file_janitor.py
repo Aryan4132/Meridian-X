@@ -3,11 +3,9 @@ Downloads Janitor (KNOW-01)
 Auto-sorts downloads folder by category, identifies duplicate files via SHA256 hashes,
 and enforces age-out policies.
 """
-import logging
-
-import os
 import hashlib
-from typing import Dict, List, Any
+import logging
+import os
 
 CATEGORY_MAP = {
     "images": [".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"],
@@ -27,8 +25,8 @@ def scan_downloads_folder(directory_path: str = "") -> str:
     if not os.path.exists(directory_path):
         return f"Directory '{directory_path}' does not exist."
 
-    category_counts: Dict[str, int] = {}
-    file_hashes: Dict[str, List[str]] = {}
+    category_counts: dict[str, int] = {}
+    file_hashes: dict[str, list[str]] = {}
     total_files = 0
 
     try:

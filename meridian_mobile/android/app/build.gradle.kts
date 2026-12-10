@@ -24,6 +24,7 @@ val resolvedStoreFile: File? = if (keystorePropertiesFile != null) {
 
 val hasReleaseSigning = resolvedStoreFile != null && resolvedStoreFile.exists() &&
     keystoreProperties.getProperty("keyAlias") != null
+val strictReleaseSigning = System.getenv("MERIDIAN_STRICT_RELEASE_SIGNING") == "true"
 
 android {
     namespace = "com.meridian.meridian_mobile"
@@ -36,7 +37,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.meridian.meridian_mobile"
         // You can update the following values to match your application needs.
         // Require Android 6.0+ (API 23) for robust audio/mic/camera permissions
@@ -59,10 +59,15 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (hasReleaseSigning && signingConfigs.findByName("release") != null) {
-                signingConfigs.getByName("release")
+            if (hasReleaseSigning && signingConfigs.findByName("release") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            } else if (strictReleaseSigning) {
+                throw org.gradle.api.GradleException(
+                    "Missing release signing config (android/key.properties). Refusing debug-signed release build in strict/CI mode."
+                )
             } else {
-                signingConfigs.getByName("debug")
+                logger.warn("WARN: Release build falling back to debug keystore because key.properties is missing.")
+                signingConfig = signingConfigs.getByName("debug")
             }
         }
     }

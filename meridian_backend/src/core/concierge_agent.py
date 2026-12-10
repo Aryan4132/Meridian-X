@@ -5,35 +5,35 @@ High-tier executive concierge for curated dining recommendations, flight & hotel
 research, dietary profile management, and auto-computed transit buffers.
 """
 
-import time
 import logging
-from typing import Dict, Any, List, Optional
+import time
 from dataclasses import dataclass, field
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
 @dataclass
 class ConciergeProfile:
     user_name: str = "Executive"
-    dietary_preferences: List[str] = field(default_factory=lambda: ["No peanuts", "Low sodium"])
-    preferred_airline_alliances: List[str] = field(default_factory=lambda: ["Star Alliance", "OneWorld"])
-    preferred_hotel_tiers: List[str] = field(default_factory=lambda: ["5-star", "Luxury Boutique"])
+    dietary_preferences: list[str] = field(default_factory=lambda: ["No peanuts", "Low sodium"])
+    preferred_airline_alliances: list[str] = field(default_factory=lambda: ["Star Alliance", "OneWorld"])
+    preferred_hotel_tiers: list[str] = field(default_factory=lambda: ["5-star", "Luxury Boutique"])
     home_airport: str = "SFO"
 
 class ConciergeAgent:
     """Provides high-touch personal concierge, dining, and travel coordination."""
 
-    def __init__(self, profile: Optional[ConciergeProfile] = None):
+    def __init__(self, profile: ConciergeProfile | None = None):
         self.profile = profile or ConciergeProfile()
-        self._bookings: List[Dict[str, Any]] = []
+        self._bookings: list[dict[str, Any]] = []
 
     def search_dining_recommendations(
         self,
         city: str,
-        cuisine: Optional[str] = None,
+        cuisine: str | None = None,
         occasion: str = "Business Executive Dinner",
         party_size: int = 2
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Finds curated dining recommendations matching user's dietary preferences and occasion."""
         pref_str = ", ".join(self.profile.dietary_preferences)
         logger.info(f"[Concierge] Searching dining in {city} for {occasion} (party of {party_size})")
@@ -67,7 +67,7 @@ class ConciergeAgent:
         origin_address: str,
         airport_code: str,
         is_international: bool = False
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Calculates exact leave-by times with traffic, TSA PreCheck/CLEAR, and gate walk buffers."""
         airport_buffer_minutes = 120 if is_international else 75
         transit_estimate_minutes = 35  # standard city-to-hub estimate
@@ -90,8 +90,8 @@ class ConciergeAgent:
         category: str,
         title: str,
         date_str: str,
-        details: Dict[str, Any]
-    ) -> Dict[str, Any]:
+        details: dict[str, Any]
+    ) -> dict[str, Any]:
         """Registers a confirmed reservation into the executive itinerary."""
         booking = {
             "booking_id": f"res-{int(time.time()*1000)}",
@@ -105,14 +105,14 @@ class ConciergeAgent:
         logger.info(f"[Concierge] Recorded {category} reservation: {title}")
         return booking
 
-    def list_itinerary(self) -> List[Dict[str, Any]]:
+    def list_itinerary(self) -> list[dict[str, Any]]:
         return list(self._bookings)
 
 concierge_agent = ConciergeAgent()
 
-def concierge_find_dining(city: str, cuisine: Optional[str] = None, occasion: str = "Business Dinner") -> List[Dict[str, Any]]:
+def concierge_find_dining(city: str, cuisine: str | None = None, occasion: str = "Business Dinner") -> list[dict[str, Any]]:
     return concierge_agent.search_dining_recommendations(city=city, cuisine=cuisine, occasion=occasion)
 
-def concierge_calculate_transit_buffer(origin: str, airport: str, is_international: bool = False) -> Dict[str, Any]:
+def concierge_calculate_transit_buffer(origin: str, airport: str, is_international: bool = False) -> dict[str, Any]:
     return concierge_agent.calculate_travel_buffers(flight_departure_iso="", origin_address=origin, airport_code=airport, is_international=is_international)
 

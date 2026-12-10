@@ -3,11 +3,11 @@ watcher.py — Error-Aware Ghost Assistant (AST-05)
 Monitors terminal output logs, compiler errors, and build crashes in real time, firing proactive fix toasts.
 """
 
-import re
-import os
-import time
 import logging
-from typing import Optional, Dict, Any
+import os
+import re
+import time
+from typing import Any
 
 logger = logging.getLogger("meridian_watcher")
 
@@ -18,7 +18,7 @@ COMPILER_ERROR_PATTERNS = [
     re.compile(r"TypeError:\s*(.+)"),
 ]
 
-def analyze_terminal_output(output_text: str) -> Optional[Dict[str, Any]]:
+def analyze_terminal_output(output_text: str) -> dict[str, Any] | None:
     """Scans terminal output or compiler stderr for actionable errors (AST-05)."""
     if not output_text:
         return None
@@ -43,6 +43,7 @@ def analyze_terminal_output(output_text: str) -> Optional[Dict[str, Any]]:
 def scan_workspace_file_content(file_path: str, content: str) -> list:
     """Scans file edits on save for syntax errors, stray debug logs, or broken imports."""
     import ast
+
     from src.core.silent_workflow_guardian import SilentWorkflowGuardian
     alerts = []
 
@@ -83,12 +84,12 @@ def scan_workspace_file_content(file_path: str, content: str) -> list:
 
     return alerts
 
-_active_observers: Dict[str, Any] = {}
-_last_file_scanned: Dict[str, float] = {}
+_active_observers: dict[str, Any] = {}
+_last_file_scanned: dict[str, float] = {}
 
 try:
-    from watchdog.observers import Observer
     from watchdog.events import FileSystemEventHandler
+    from watchdog.observers import Observer
 
     class _WorkspaceFileHandler(FileSystemEventHandler):
         def on_modified(self, event):
@@ -106,7 +107,7 @@ try:
                 _last_file_scanned[src_path] = now
                 try:
                     if os.path.exists(src_path):
-                        with open(src_path, "r", encoding="utf-8", errors="ignore") as f:
+                        with open(src_path, encoding="utf-8", errors="ignore") as f:
                             content = f.read()
                         scan_workspace_file_content(src_path, content)
                 except Exception as e:

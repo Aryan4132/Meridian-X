@@ -1,15 +1,33 @@
-import time
+import re
 import threading
-import numpy as np
+import time
 from collections import OrderedDict
-from typing import Optional, Dict, Any
+from typing import Any
 
+import numpy as np
+
+import src.db.vectors as vectors
 from src.db.connection import get_db_cursor, get_sqlite_conn
 from src.db.embeddings import get_embedding, normalize_vector
-import src.db.vectors as vectors
+
+_STATEFUL_CACHE_BYPASS_RE = re.compile(
+    r"\b(git|status|diff|commit|file|read|write|delete|list|directory|folder|"
+    r"run|execute|test|tests|lint|cpu|ram|disk|process|battery|time|date|today|"
+    r"now|current|latest|weather|news|email|inbox|whatsapp|search|browse|open|"
+    r"click|screen|clipboard|workspace|audit|doctor|kill)\b"
+    r"|[\w\-/\\]+\.(?:py|ts|tsx|js|jsx|json|md|yml|yaml|toml|dart|rs|sql)\b",
+    re.IGNORECASE,
+)
+
+
+def should_bypass_semantic_cache(query_text: str) -> bool:
+    """Return True for stateful, time-sensitive, or tool-dependent prompts."""
+    if not query_text or not query_text.strip():
+        return True
+    return bool(_STATEFUL_CACHE_BYPASS_RE.search(query_text))
 
 # Cache statistics
-_cache_stats: Dict[str, int] = {
+_cache_stats: dict[str, int] = {
     "hits": 0,
     "misses": 0,
     "tier1_hits": 0,
@@ -23,7 +41,7 @@ _exact_match_cache: OrderedDict = OrderedDict()
 _exact_cache_lock = threading.RLock()
 _EXACT_CACHE_MAX_SIZE = 500
 
-def check_semantic_cache(query_text: str) -> Optional[str]:
+def check_semantic_cache(query_text: str) -> str | None:
     """Two-tier semantic cache check (Tier-1: Memory LRU, Tier-2: Turbovec Vector Search)."""
     global _cache_stats
     with _cache_stats_lock:
@@ -94,7 +112,7 @@ def check_semantic_cache(query_text: str) -> Optional[str]:
         _cache_stats["misses"] += 1
     return None
 
-def get_near_miss_semantic_cache(query_text: str, min_score: float = 0.60, max_score: float = 0.85) -> Optional[str]:
+def get_near_miss_semantic_cache(query_text: str, min_score: float = 0.60, max_score: float = 0.85) -> str | None:
     """Retrieves near-miss cached query responses for contextual adaptation."""
     conn = None
     try:
@@ -130,7 +148,7 @@ def get_cache_statistics() -> dict:
     """Returns telemetry and hit rate statistics for semantic cache."""
     global _cache_stats
     with _cache_stats_lock:
-        stats: Dict[str, Any] = dict(_cache_stats)
+        stats: dict[str, Any] = dict(_cache_stats)
 
     total_requests = stats["requests"]
     if total_requests > 0:

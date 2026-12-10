@@ -7,7 +7,8 @@ imports keep working.
 
 import os
 import re
-from typing import Dict, Any, List, Optional
+from typing import Any
+
 from src.core.audit_logger import log_sensitive_action
 
 # Word documents
@@ -97,9 +98,9 @@ def create_word_document(file_path: str, content_markdown: str) -> str:
 def edit_word_document(
     file_path: str, 
     action: str, 
-    search_text: Optional[str] = None, 
-    replace_text: Optional[str] = None, 
-    append_markdown: Optional[str] = None
+    search_text: str | None = None, 
+    replace_text: str | None = None, 
+    append_markdown: str | None = None
 ) -> str:
     """
     Edits a Word (.docx) file.
@@ -200,7 +201,7 @@ def edit_word_document(
         raise ValueError(f"Unsupported action: {action}")
 
 
-def create_excel_document(file_path: str, sheets_data: Dict[str, List[List[Any]]]) -> str:
+def create_excel_document(file_path: str, sheets_data: dict[str, list[list[Any]]]) -> str:
     """
     Creates an Excel (.xlsx) document.
     sheets_data is a dictionary where keys are sheet names and values are 2D arrays of cells.
@@ -237,10 +238,10 @@ def edit_excel_document(
     file_path: str, 
     action: str, 
     sheet_name: str, 
-    range_or_cell: Optional[str] = None, 
-    data: Optional[List[List[Any]]] = None, 
-    find_text: Optional[str] = None, 
-    replace_text: Optional[str] = None
+    range_or_cell: str | None = None, 
+    data: list[list[Any]] | None = None, 
+    find_text: str | None = None, 
+    replace_text: str | None = None
 ) -> str:
     """
     Edits an Excel (.xlsx) file.

@@ -1,9 +1,9 @@
-import os
 import json
+import os
 import time
-from typing import List, Dict, Any
-from src.core.exporter import export_session_runbook
+
 from database import get_conversation_history
+from src.core.exporter import export_session_runbook
 
 # --- Session Export Tools ---
 
@@ -14,7 +14,7 @@ def export_session(format: str, output_path: str) -> str:
         return export_session_runbook(output_path, "md")
     return export_session_runbook(output_path, fmt)
 
-def generate_presentation_slide_deck(title: str, slides_content: List[Dict[str, str]], output_path: str) -> str:
+def generate_presentation_slide_deck(title: str, slides_content: list[dict[str, str]], output_path: str) -> str:
     """Generates an interactive HTML/Reveal.js presentation slide deck from notes/transcripts (CRT-02)."""
     slides_html = []
     for slide in slides_content:
@@ -110,7 +110,7 @@ def finetune_stats() -> str:
         return "Fine-tuning Stats: 0 correction pairs collected."
     try:
         count = 0
-        with open(src, "r", encoding="utf-8") as f:
+        with open(src, encoding="utf-8") as f:
             for line in f:
                 if line.strip():
                     count += 1
@@ -127,7 +127,7 @@ def mark_correction(pair_id: str, quality: str) -> str:
         # Load all pairs, find by timestamp (which acts as pair_id) and update quality attribute
         pairs = []
         updated = False
-        with open(src, "r", encoding="utf-8") as f:
+        with open(src, encoding="utf-8") as f:
             for line in f:
                 if not line.strip():
                     continue

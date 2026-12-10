@@ -4,16 +4,16 @@ Audits registry Run keys, startup folders, scheduled tasks, and system service h
 Creates baseline snapshots, detects unauthorized autoruns, and provides one-click rollback.
 """
 
+import logging
 import os
 import sys
-import logging
-from typing import Dict, List, Any
+from typing import Any
 
 logger = logging.getLogger("meridian_persistence_sentinel")
 
-_PERSISTENCE_BASELINE: Dict[str, Dict[str, Any]] = {}
+_PERSISTENCE_BASELINE: dict[str, dict[str, Any]] = {}
 
-def get_autorun_locations() -> List[Dict[str, str]]:
+def get_autorun_locations() -> list[dict[str, str]]:
     """Returns list of monitored system autorun persistence locations."""
     locations = []
     if sys.platform == "win32":
@@ -30,7 +30,7 @@ def get_autorun_locations() -> List[Dict[str, str]]:
 
     return locations
 
-def build_persistence_baseline() -> Dict[str, Dict[str, Any]]:
+def build_persistence_baseline() -> dict[str, dict[str, Any]]:
     """
     Scans autorun locations and establishes baseline snapshot.
     """
@@ -78,7 +78,7 @@ def build_persistence_baseline() -> Dict[str, Dict[str, Any]]:
     logger.info(f"[Persistence Sentinel] Baseline recorded with {len(_PERSISTENCE_BASELINE)} autorun items.")
     return dict(_PERSISTENCE_BASELINE)
 
-def audit_persistence() -> Dict[str, Any]:
+def audit_persistence() -> dict[str, Any]:
     """
     Audits current autoruns against baseline to detect new, modified, or unauthorized persistence entries.
     """
@@ -115,7 +115,7 @@ def audit_persistence() -> Dict[str, Any]:
         "current_count": len(current_snapshot)
     }
 
-def rollback_persistence_entry(entry_id: str) -> Dict[str, Any]:
+def rollback_persistence_entry(entry_id: str) -> dict[str, Any]:
     """
     Removes or rolls back an unauthorized persistence autorun entry.
     """

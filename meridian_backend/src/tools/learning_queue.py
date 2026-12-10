@@ -2,9 +2,9 @@
 learning_queue.py — Learning Queue & Spaced Reading Digest (BUTLER-08)
 """
 
-import time
 import logging
-from typing import List, Dict, Any, Optional
+import time
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -12,10 +12,10 @@ class LearningQueueManager:
     """Manages 'save for later' reading items, SM-2 flashcard review, and reading digests."""
 
     def __init__(self):
-        self._queue: List[Dict[str, Any]] = []
-        self._flashcards: List[Dict[str, Any]] = []
+        self._queue: list[dict[str, Any]] = []
+        self._flashcards: list[dict[str, Any]] = []
 
-    def add_to_queue(self, url: str, title: str, tags: Optional[List[str]] = None) -> Dict[str, Any]:
+    def add_to_queue(self, url: str, title: str, tags: list[str] | None = None) -> dict[str, Any]:
         item = {
             "id": f"item-{int(time.time()*1000)}",
             "url": url,
@@ -28,12 +28,12 @@ class LearningQueueManager:
         logger.info(f"[LearningQueue] Added item: {title}")
         return item
 
-    def list_queue(self, status: Optional[str] = None) -> List[Dict[str, Any]]:
+    def list_queue(self, status: str | None = None) -> list[dict[str, Any]]:
         if status:
             return [i for i in self._queue if i["status"] == status]
         return list(self._queue)
 
-    def generate_sm2_flashcards(self, topic: str = "general") -> List[Dict[str, Any]]:
+    def generate_sm2_flashcards(self, topic: str = "general") -> list[dict[str, Any]]:
         cards = [
             {
                 "card_id": f"card-{int(time.time()*1000)}-1",
@@ -46,7 +46,7 @@ class LearningQueueManager:
         self._flashcards.extend(cards)
         return cards
 
-    def generate_reading_digest(self) -> Dict[str, Any]:
+    def generate_reading_digest(self) -> dict[str, Any]:
         unread = [i for i in self._queue if i["status"] == "unread"]
         return {
             "digest_title": "Weekly Spaced Reading Summary",
@@ -58,14 +58,14 @@ class LearningQueueManager:
 # Global instance
 _queue_manager = LearningQueueManager()
 
-def add_to_learning_queue(url: str, title: str, tags: Optional[List[str]] = None) -> Dict[str, Any]:
+def add_to_learning_queue(url: str, title: str, tags: list[str] | None = None) -> dict[str, Any]:
     return _queue_manager.add_to_queue(url, title, tags)
 
-def list_learning_queue(status: Optional[str] = None) -> List[Dict[str, Any]]:
+def list_learning_queue(status: str | None = None) -> list[dict[str, Any]]:
     return _queue_manager.list_queue(status)
 
-def generate_sm2_flashcards(topic: str = "general") -> List[Dict[str, Any]]:
+def generate_sm2_flashcards(topic: str = "general") -> list[dict[str, Any]]:
     return _queue_manager.generate_sm2_flashcards(topic)
 
-def generate_reading_digest() -> Dict[str, Any]:
+def generate_reading_digest() -> dict[str, Any]:
     return _queue_manager.generate_reading_digest()

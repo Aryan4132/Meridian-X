@@ -4,18 +4,17 @@ Recurring-bill register, pre-debit reminders, and anomalous subscription fee ale
 """
 
 import os
-import json
-from datetime import datetime, timedelta
-from typing import List, Dict, Any, Optional
+from datetime import datetime
+from typing import Any
 
 from src.core.atomic_storage import atomic_write_json, safe_load_json
 
 BILLS_FILE = os.path.join(os.environ.get("MERIDIAN_DATA_DIR") or os.path.join(os.path.dirname(os.path.dirname(__file__)), "data"), "bills.json")
 
-def _load_bills() -> List[Dict[str, Any]]:
+def _load_bills() -> list[dict[str, Any]]:
     return safe_load_json(BILLS_FILE, default=[])
 
-def _save_bills(bills: List[Dict[str, Any]]) -> None:
+def _save_bills(bills: list[dict[str, Any]]) -> None:
     atomic_write_json(BILLS_FILE, bills, indent=2)
 
 def register_recurring_bill(payee: str, amount: float, due_day_of_month: int, category: str = "general") -> str:

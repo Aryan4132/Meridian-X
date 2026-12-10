@@ -1,26 +1,46 @@
 """
 loop_planning.py — Hierarchical Task Planning, complexity routing, MCTS candidate scoring, and memory distillation.
 """
+import asyncio
+import json
 import logging
-
 import os
 import re
-import json
-import asyncio
 import time
-from typing import Dict, Any, List, Tuple, Optional, AsyncGenerator
+from collections.abc import AsyncGenerator
+from typing import Any
 
 from database import get_auditor_model
 from src.core.llm_clients import get_cached_ollama_client
 
 
+_COMPLEX_HTP_RE = re.compile(
+    r"\b(build|setup|implement|deploy|architecture|design and create|create a complete|pipeline|scaffold)\b"
+)
+_QUESTION_PREFIX_RE = re.compile(
+    r"^\s*(what|how|why|when|where|who|which|explain|describe|show|is|can|does|do)\b"
+)
+_COMPLEX_ROUTE_RE = re.compile(
+    r"\b(refactor|architect|design a|write a full|complex|optimize|security audit|vulnerability|performance analysis|benchmark)\b"
+)
+_SIMPLE_ROUTE_RE = re.compile(
+    r"\b(what is|current time|date|cpu|ram|disk|battery|temperature|process|kill|ping|say|hello|hi|clear)\b"
+)
+
+
 def detect_complex_prompt(prompt: str) -> bool:
-    p = prompt.lower()
-    complex_words = ["build", "setup", "implement", "deploy", "architecture", "design and create", "create a complete", "pipeline", "scaffold"]
-    return len(prompt) > 200 or any(w in p for w in complex_words)
+    p = (prompt or "").strip().lower()
+    if not p:
+        return False
+    has_multi_step = ("\n" in p) or (";" in p) or (" and then " in p) or (" and implement " in p)
+    if _QUESTION_PREFIX_RE.match(p) and not has_multi_step and len(p) <= 350:
+        return False
+    if len(p) > 350 and (has_multi_step or " and " in p):
+        return True
+    return bool(_COMPLEX_HTP_RE.search(p))
 
 
-async def decompose_goal_to_checklist(prompt: str, client: Any = None, model: Optional[str] = None) -> List[Dict[str, Any]]:
+async def decompose_goal_to_checklist(prompt: str, client: Any = None, model: str | None = None) -> list[dict[str, Any]]:
     if model is None:
         try:
             from database import get_brain_model
@@ -50,7 +70,7 @@ async def decompose_goal_to_checklist(prompt: str, client: Any = None, model: Op
     return []
 
 
-async def score_candidate_branch(tool_name: str, args_str: str, history: List[Dict[str, str]], client: Any = None, model: Optional[str] = None) -> float:
+async def score_candidate_branch(tool_name: str, args_str: str, history: list[dict[str, str]], client: Any = None, model: str | None = None) -> float:
     if model is None:
         try:
             from database import get_brain_model
@@ -73,7 +93,7 @@ async def score_candidate_branch(tool_name: str, args_str: str, history: List[Di
         return 0.5
 
 
-async def run_self_question_check(goal: str, history: List[Dict[str, str]], client: Any = None, model: Optional[str] = None) -> Tuple[bool, str]:
+async def run_self_question_check(goal: str, history: list[dict[str, str]], client: Any = None, model: str | None = None) -> tuple[bool, str]:
     if model is None:
         try:
             from database import get_brain_model
@@ -101,21 +121,13 @@ def route_model_by_complexity(prompt: str, brain_model: str, model_source: str =
     """Assess task complexity and route to a lightweight model for simple requests, or standard brain model for complex reasoning."""
     if model_source == "cloud":
         return brain_model
-    p = prompt.lower()
-    
-    complex_keywords = [
-        "refactor", "architect", "design a", "write a full", "complex", "optimize", 
-        "security audit", "vulnerability", "performance analysis", "benchmark"
-    ]
-    if any(k in p for k in complex_keywords) or len(p) > 300:
+    p = (prompt or "").lower()
+
+    if _COMPLEX_ROUTE_RE.search(p) or len(p) > 300:
         print(f"[Model Router] Complex task detected. Routing to brain model: '{brain_model}'")
         return brain_model
-        
-    simple_keywords = [
-        "what is", "current time", "date", "cpu", "ram", "disk", "battery", 
-        "temperature", "process", "kill", "ping", "say", "hello", "hi", "clear"
-    ]
-    if any(k in p for k in simple_keywords):
+
+    if _SIMPLE_ROUTE_RE.search(p):
         try:
             from database import get_user_profile
             sqlite_model = get_user_profile("meridian_auditor_model")
@@ -136,13 +148,13 @@ def resolve_route_for_task(
     default_model: str,
     default_provider: str,
     default_source: str = "cloud"
-) -> Tuple[str, str, str, str]:
+) -> tuple[str, str, str, str]:
     """
     Dynamically routes a prompt to a specialized model, provider, and source
     based on cognitive mode classification and user multi-mode configuration.
     Returns: (mode, resolved_model, resolved_provider, resolved_source)
     """
-    from database import get_task_routing_enabled, get_task_model_routes
+    from database import get_task_model_routes, get_task_routing_enabled
     from src.core.mode import classify_mode
 
     mode = classify_mode(prompt)
@@ -179,7 +191,10 @@ async def run_memory_summarization_background(ollama_host: str):
         from database import get_sqlite_conn
         conn = get_sqlite_conn()
         cursor = conn.cursor()
-        cursor.execute("SELECT id, timestamp, role, content FROM conversations ORDER BY timestamp ASC")
+        cursor.execute(
+            "SELECT id, timestamp, role, content FROM conversations "
+            "WHERE COALESCE(summarized, 0) = 0 ORDER BY timestamp ASC"
+        )
         rows = cursor.fetchall()
         conn.close()
         
@@ -224,12 +239,12 @@ async def run_memory_summarization_background(ollama_host: str):
             
             conn = get_sqlite_conn()
             cursor = conn.cursor()
-            ids_to_delete = [r["id"] for r in distill_set]
-            placeholders = ",".join("?" for _ in ids_to_delete)
-            cursor.execute(f"DELETE FROM conversations WHERE id IN ({placeholders})", tuple(ids_to_delete))
+            ids_to_mark = [r["id"] for r in distill_set]
+            placeholders = ",".join("?" for _ in ids_to_mark)
+            cursor.execute(f"UPDATE conversations SET summarized = 1 WHERE id IN ({placeholders})", tuple(ids_to_mark))
             conn.commit()
             conn.close()
-            print(f"[Memory Summarizer] Distilled {len(distill_set)} episodic turns into facts.")
+            print(f"[Memory Summarizer] Distilled {len(distill_set)} episodic turns into facts (archived in place).")
         except Exception as je:
             print("[Memory Summarizer] JSON parse error on response:", je, text)
     except Exception as e:
@@ -341,9 +356,13 @@ async def run_htp_pipeline(
         "Return the final response in the required JSON format: {\"chat\": \"...\", \"speech\": \"...\", \"lang\": \"...\"}"
     )
     try:
-        res_sys = await asyncio.to_thread(client.chat, model=brain_model, messages=[{"role": "user", "content": synthesis_prompt}])
-        raw_content = (res_sys.message.content if hasattr(res_sys, "message") and hasattr(res_sys.message, "content") else (res_sys.get("message", {}).get("content", "") if isinstance(res_sys, dict) else ""))
-        text_sys = (raw_content or "").strip()
+        if model_source in ("cloud", "api") or (api_provider or "").lower() != "ollama":
+            from src.core.llm_provider import call_llm
+            text_sys = (await call_llm([{"role": "user", "content": synthesis_prompt}], model=brain_model, provider=api_provider) or "").strip()
+        else:
+            res_sys = await asyncio.to_thread(client.chat, model=brain_model, messages=[{"role": "user", "content": synthesis_prompt}])
+            raw_content = (res_sys.message.content if hasattr(res_sys, "message") and hasattr(res_sys.message, "content") else (res_sys.get("message", {}).get("content", "") if isinstance(res_sys, dict) else ""))
+            text_sys = (raw_content or "").strip()
         if text_sys.startswith("```"):
             text_sys = text_sys.strip("`").replace("json\n", "").strip()
         yield sse_event_fn("text", text_sys)
@@ -355,8 +374,8 @@ def enrich_system_prompt(
     system_prompt: str,
     prompt: str,
     session_id: str,
-    near_miss_ctx: Optional[str] = None,
-    temporal_graphs: Optional[Dict[str, Any]] = None,
+    near_miss_ctx: str | None = None,
+    temporal_graphs: dict[str, Any] | None = None,
 ) -> str:
     """Enriches base system prompt with TemporalMemory, Semantic Cache, and Cognitive Graph context."""
     if temporal_graphs is not None:

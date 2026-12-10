@@ -1,9 +1,9 @@
+import json
+import logging
 import os
 import sys
-import logging
-import uuid
-from logging.handlers import RotatingFileHandler
 from contextvars import ContextVar
+from logging.handlers import RotatingFileHandler
 
 # Context variable for correlation ID
 correlation_id: ContextVar[str] = ContextVar('correlation_id', default='')
@@ -24,7 +24,6 @@ class JSONFormatter(logging.Formatter):
         return json.dumps(log_entry)
 
 def setup_logger():
-    import json
     # Retrieve logging level from environment
     log_level_str = os.environ.get("MERIDIAN_LOG_LEVEL", "INFO").upper()
     log_level = getattr(logging, log_level_str, logging.INFO)

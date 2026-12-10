@@ -6,7 +6,6 @@ echo Terminating running Python backend instances...
 taskkill /f /im api.exe >nul 2>&1
 taskkill /f /im app.exe >nul 2>&1
 powershell -Command "Get-CimInstance Win32_Process -Filter \"Name = 'python.exe' or Name = 'pythonw.exe'\" | Where-Object {$_.CommandLine -like '*api.py*' -or $_.CommandLine -like '*mobile_bridge_service.py*'} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1
-powershell -Command "Get-NetTCPConnection -LocalPort 4132, 4133, 8765 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }" >nul 2>&1
 timeout /t 1 /nobreak >nul
 
 echo Starting Meridian-X daemon & mobile bridge...

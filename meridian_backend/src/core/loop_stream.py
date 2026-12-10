@@ -3,20 +3,20 @@ loop_stream.py — SSE Event Stream & Token Budget Sub-module
 Formats Server-Sent Events (SSE), handles mid-stream cancellation signals,
 and tracks token budget heuristics for context window management.
 """
-import logging
-
-import json
 import asyncio
-import time
 import inspect
-from typing import Dict, Any, Optional, List, AsyncGenerator
+import json
+import logging
+import time
+from collections.abc import AsyncGenerator
+from typing import Any
 
 # Global mid-stream cancellation flags: {session_id: (timestamp, cancel_requested_bool)}
-_cancel_signals: Dict[str, tuple[float, bool]] = {}
+_cancel_signals: dict[str, tuple[float, bool]] = {}
 _SIGNAL_TTL_SECONDS: float = 3600.0
 
 
-def _prune_expired_signals(now: Optional[float] = None) -> None:
+def _prune_expired_signals(now: float | None = None) -> None:
     """Removes stale cancellation entries older than TTL to avoid memory leaks."""
     current_time = now if now is not None else time.time()
     expired = [
@@ -50,7 +50,7 @@ def reset_cancel_flag(session_id: str = "default") -> None:
     clear_cancellation_signal(session_id)
 
 
-TOOL_SIGNATURES: Dict[str, str] = {
+TOOL_SIGNATURES: dict[str, str] = {
     "browser_use_task": 'browser_use_task(task="<goal_or_instruction>", start_url="<optional_url>", visible=True)',
     "browser_open": 'browser_open(url="<url>", visible=True)',
     "browser_navigate": 'browser_navigate(url="<url>")',
@@ -91,25 +91,19 @@ CORE_TOOLS_LIST = [
     "read_file", "write_file", "list_directory", "search_files", "delete_file",
     # Shell (3)
     "shell", "nl_run", "run_python",
-    # Developer (8)
-    "git_status", "git_commit", "git_diff", "search_codebase", "run_tests", "lint_file", "review_file", "workspace_quick_audit",
-    # Browser (4)
-    "browser_use_task", "browser_open", "browser_close", "browser_get_text",
-    # Desktop (8)
-    "screenshot", "ocr_screen", "vision_analyze", "list_windows", "focus_window", "open_app", "open_file", "explain_active_screen",
-    # System & Tasks (10)
-    "get_system_info", "get_hardware_info", "list_processes", "kill_process", "clipboard_get", "clipboard_set", "smart_clipboard_action", "schedule_task", "schedule_once", "list_scheduled",
-    # Memory & Knowledge (4)
-    "universal_search", "kg_query", "kg_search", "kg_add_fact",
-    # Communications (4)
-    "send_notification", "send_email", "read_emails", "send_whatsapp_message",
-    # Documents (3)
-    "read_document_text", "create_word_document", "create_pdf_document",
-    # Vault & Dynamic (3)
-    "vault_get", "vault_set", "generate_dynamic_tool",
-    # Voice (2)
-    "voice_record_and_transcribe", "voice_speak"
+    # Developer (7)
+    "git_status", "git_diff", "git_commit", "search_codebase", "run_tests", "review_file", "workspace_quick_audit",
+    # Browser (3)
+    "browser_use_task", "browser_open", "browser_close",
+    # Desktop & Vision (3)
+    "screenshot", "ocr_screen", "explain_active_screen",
+    # System & Clipboard (3)
+    "get_system_info", "clipboard_get", "smart_clipboard_action",
+    # Memory, Comms & Vault (4)
+    "universal_search", "kg_query", "send_notification", "vault_get",
 ]
+
+DEFAULT_TOOL_STOP_SEQUENCES = ["</call>", "</observation>", "</tool_call>"]
 
 MODE_SPECIALIZED_TOOLS = {
     "ENGINEER": ["git_create_snapshot", "git_rollback", "lsp_get_definition", "lsp_get_references", "lsp_get_hover_info", "lsp_diagnose_file", "format_file", "scaffold_project"],
@@ -129,7 +123,53 @@ KEYWORD_SKILLS_MAP = {
     ("weather", "location", "geo"): ["resolve_location", "get_localized_weather", "bias_query_spatially"],
     ("phishing", "password", "totp", "wifi", "dns", "usb", "sandbox", "audit"): ["check_url_reputation", "generate_totp_code", "audit_password_strength", "assess_wifi_security", "audit_dns_health", "audit_usb_peripherals", "detonate_attachment_sample"],
     ("chrome", "gmail", "tab", "extension"): ["chrome_get_active_tab", "chrome_read_page", "chrome_navigate", "chrome_compose_gmail", "chrome_open_tab", "chrome_click_element", "chrome_fill_input", "chrome_scroll", "chrome_edit_element", "chrome_get_interactive_elements"],
+    ("email", "mail", "whatsapp", "message"): ["send_email", "read_emails", "send_whatsapp_message"],
+    ("word", "pdf", "excel", "powerpoint", "document"): ["read_document_text", "create_word_document", "create_pdf_document", "create_excel_document"],
+    ("git", "commit", "lint", "schedule", "timer"): ["git_commit", "lint_file", "schedule_task", "schedule_once", "list_scheduled"],
 }
+
+
+def build_openai_tool_schemas(tool_names: list[str] | None = None) -> list[dict[str, Any]]:
+    """Convert registered tools into OpenAI/Gemini/DeepSeek compatible function-calling schemas."""
+    from src.tools.registry import TOOL_REGISTRY
+
+    names = tool_names if tool_names is not None else CORE_TOOLS_LIST
+    schemas: list[dict[str, Any]] = []
+    type_map = {str: "string", int: "integer", float: "number", bool: "boolean", list: "array", dict: "object"}
+
+    for name in names:
+        info = TOOL_REGISTRY.get(name)
+        if not info:
+            continue
+        func = info.get("func")
+        raw_doc = (getattr(func, "__doc__", "") or "").strip() if func else ""
+        desc = info.get("description") or (raw_doc.splitlines()[0] if raw_doc else name)
+        properties: dict[str, Any] = {}
+        required: list[str] = []
+        if func and callable(func):
+            try:
+                sig = inspect.signature(func)
+                for p in sig.parameters.values():
+                    if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY):
+                        json_t = type_map.get(p.annotation, "string")
+                        properties[p.name] = {"type": json_t}
+                        if p.default is inspect.Parameter.empty:
+                            required.append(p.name)
+            except Exception:
+                logging.getLogger(__name__).debug("Suppressed signature error", exc_info=True)
+        schemas.append({
+            "type": "function",
+            "function": {
+                "name": name,
+                "description": desc,
+                "parameters": {
+                    "type": "object",
+                    "properties": properties,
+                    "required": required,
+                },
+            },
+        })
+    return schemas
 
 def get_dynamic_tool_signature(name: str, func: Any) -> str:
     """Extract readable callable signature dynamically using inspect."""
@@ -149,10 +189,10 @@ def get_dynamic_tool_signature(name: str, func: Any) -> str:
         return name
 
 
-def generate_tools_doc(mode: Optional[str] = None, prompt: Optional[str] = None, brain_model: Optional[str] = None) -> str:
+def generate_tools_doc(mode: str | None = None, prompt: str | None = None, brain_model: str | None = None) -> str:
     """Returns formatted string documentation presenting tools (compact 5-8 tools for SLMs/small models, full suite for cloud/large models)."""
-    from src.tools.registry import TOOL_REGISTRY
     from src.core.mode import is_small_model
+    from src.tools.registry import TOOL_REGISTRY
 
     # SLM / Small Model Mode: Prune tools drastically to prevent context overflow and model confusion
     if brain_model and is_small_model(brain_model):
@@ -291,7 +331,7 @@ def trim_history_to_token_budget(messages: list, max_tokens: int = 8000) -> list
 def create_model_response_stream(
     client: Any,
     active_model: str,
-    history: List[Dict[str, Any]],
+    history: list[dict[str, Any]],
     model_source: str,
     api_provider: str,
     brain_model: str = "",
@@ -309,9 +349,8 @@ def create_model_response_stream(
             if ":cloud" in model_lower or "cloud" in model_lower:
                 raise PermissionError(f"Error: Local-Only Air-Gap Mode is active. Cloud Ollama model '{active_model}' is hard-blocked.")
 
-            host_lower = (ollama_host or "").lower()
-            local_loopbacks = ["localhost", "127.0.0.1", "0.0.0.0", "::1"]
-            if not any(lh in host_lower for lh in local_loopbacks):
+            from src.core.config import is_local_loopback_host
+            if not is_local_loopback_host(ollama_host):
                 raise PermissionError(f"Error: Local-Only Air-Gap Mode is active. Remote Ollama host '{ollama_host}' is hard-blocked.")
     except PermissionError:
         raise
@@ -338,11 +377,11 @@ def create_model_response_stream(
             "top_p": 0.9,
             "num_ctx": ctx_tokens,
             "num_predict": 2048,
-            "stop": ["</call>", "</observation>", "</tool_call>"]
+            "stop": DEFAULT_TOOL_STOP_SEQUENCES,
         }
 
         # Keep model warm in VRAM/RAM for 30m to eliminate multi-second cold starts between turns
-        chat_kwargs: Dict[str, Any] = {
+        chat_kwargs: dict[str, Any] = {
             "model": active_model,
             "messages": history,
             "stream": True,
@@ -356,8 +395,8 @@ def create_model_response_stream(
             return client.chat(**chat_kwargs)
 
 
+    from src.core.llm_clients import get_cached_anthropic_client, get_cached_openai_client
     from src.core.llm_provider import get_api_key
-    from src.core.llm_clients import get_cached_openai_client, get_cached_anthropic_client
 
     if api_provider == "gemini":
         gemini_key = get_api_key("gemini")
@@ -370,7 +409,8 @@ def create_model_response_stream(
         return openai_client.chat.completions.create(
             model=active_model,
             messages=history,
-            stream=True
+            stream=True,
+            stop=DEFAULT_TOOL_STOP_SEQUENCES,
         )
     elif api_provider == "openai":
         openai_key = get_api_key("openai")
@@ -380,7 +420,8 @@ def create_model_response_stream(
         return openai_client.chat.completions.create(
             model=active_model,
             messages=history,
-            stream=True
+            stream=True,
+            stop=DEFAULT_TOOL_STOP_SEQUENCES,
         )
     elif api_provider == "deepseek":
         deepseek_key = get_api_key("deepseek")
@@ -393,7 +434,8 @@ def create_model_response_stream(
         return openai_client.chat.completions.create(
             model=active_model,
             messages=history,
-            stream=True
+            stream=True,
+            stop=DEFAULT_TOOL_STOP_SEQUENCES,
         )
     elif api_provider in ("anthropic", "claude"):
         anthropic_key = get_api_key("anthropic") or get_api_key("claude")
@@ -414,7 +456,8 @@ def create_model_response_stream(
             system=system_msg,
             messages=claude_history,
             max_tokens=4096,
-            stream=True
+            stream=True,
+            stop_sequences=DEFAULT_TOOL_STOP_SEQUENCES,
         )
     elif (api_provider or "").lower() == "ollama":
         return client.chat(
@@ -466,4 +509,38 @@ def extract_chunk_content(chunk: Any, model_source: str, api_provider: str) -> s
         if delta:
             return getattr(delta, "content", "") or (delta.get("content", "") if isinstance(delta, dict) else "")
     return ""
+
+
+def extract_chunk_tool_calls(chunk: Any, api_provider: str) -> list[dict[str, Any]]:
+    """Extracts native streaming tool_calls deltas from OpenAI-compatible or Ollama chunks."""
+    calls: list[dict[str, Any]] = []
+    if (api_provider or "").lower() == "ollama":
+        msg = getattr(chunk, "message", None) or (chunk.get("message") if isinstance(chunk, dict) else None)
+        tcs = getattr(msg, "tool_calls", None) or (msg.get("tool_calls") if isinstance(msg, dict) else None)
+        if tcs:
+            for idx, tc in enumerate(tcs):
+                fn = getattr(tc, "function", None) or (tc.get("function") if isinstance(tc, dict) else None)
+                if fn:
+                    name = getattr(fn, "name", "") or (fn.get("name", "") if isinstance(fn, dict) else "")
+                    args = getattr(fn, "arguments", "") or (fn.get("arguments", "") if isinstance(fn, dict) else "")
+                    calls.append({"index": idx, "id": "", "name": name, "arguments": args if isinstance(args, str) else json.dumps(args)})
+        return calls
+
+    choices = getattr(chunk, "choices", None) or (chunk.get("choices") if isinstance(chunk, dict) else None)
+    if not choices:
+        return calls
+    first = choices[0]
+    delta = getattr(first, "delta", None) or (first.get("delta") if isinstance(first, dict) else None)
+    tcs = getattr(delta, "tool_calls", None) or (delta.get("tool_calls") if isinstance(delta, dict) else None) if delta else None
+    if not tcs:
+        return calls
+    for tc in tcs:
+        fn = getattr(tc, "function", None) or (tc.get("function") if isinstance(tc, dict) else None)
+        calls.append({
+            "index": getattr(tc, "index", 0) if not isinstance(tc, dict) else tc.get("index", 0),
+            "id": (getattr(tc, "id", "") or "") if not isinstance(tc, dict) else (tc.get("id") or ""),
+            "name": (getattr(fn, "name", "") or "") if fn and not isinstance(fn, dict) else (fn.get("name", "") if isinstance(fn, dict) else ""),
+            "arguments": (getattr(fn, "arguments", "") or "") if fn and not isinstance(fn, dict) else (fn.get("arguments", "") if isinstance(fn, dict) else ""),
+        })
+    return calls
 

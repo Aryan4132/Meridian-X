@@ -1,8 +1,8 @@
-import os
 import sqlite3
-import ollama
 import threading
-from typing import List, Dict, Any, Optional
+
+import ollama
+
 from database import get_ollama_client_host
 
 # Active connection state variables
@@ -40,10 +40,11 @@ def db_connect(type: str, path_or_dsn: str) -> str:
                 return "Successfully connected to local PostgreSQL database."
                 
             elif db_type == "mysql":
-                import pymysql
                 # Parse simple DSN format: username:password@host:port/dbname
                 # (pymysql.connect takes keyword args, not a dsn= kwarg)
                 import re as _re
+
+                import pymysql
                 m = _re.match(
                     r"^(?:(?P<user>[^:]+)(?::(?P<password>[^@]*))?@)?"
                     r"(?P<host>[^:/]+)(?::(?P<port>\d+))?(?:/(?P<db>.+))?$",
@@ -84,7 +85,7 @@ def db_disconnect() -> str:
         except Exception as e:
             return f"Error closing connection: {e}"
 
-def validate_sql_safety(sql: str) -> Optional[str]:
+def validate_sql_safety(sql: str) -> str | None:
     """Inspect SQL queries for raw destructive DDL or un-where'd deletes (SEC-18)."""
     sql_upper = sql.upper().strip()
     destructive_keywords = ["DROP", "TRUNCATE", "ALTER", "GRANT", "REVOKE"]

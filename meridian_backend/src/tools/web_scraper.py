@@ -8,10 +8,9 @@ Import discipline: session helpers (``_get_active_model``) are imported
 lazily inside functions to avoid a circular import with ``web_browser``.
 """
 import logging
-
 import re
 import time
-from typing import Any, Dict, List
+from typing import Any
 from urllib.parse import urlparse
 
 import httpx
@@ -42,7 +41,7 @@ def sanitize_web_content_injection(content: str) -> tuple[str, bool]:
 _BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Meridian-X/1.0 (research digest bot)"
 
 
-def _fetch_arxiv_cards(query: str, max_results: int = 3) -> List[Dict[str, str]]:
+def _fetch_arxiv_cards(query: str, max_results: int = 3) -> list[dict[str, str]]:
     """Live arXiv API query (no key required). Returns [] on any failure."""
     import urllib.parse
     import xml.etree.ElementTree as ET
@@ -88,7 +87,7 @@ def _fetch_arxiv_cards(query: str, max_results: int = 3) -> List[Dict[str, str]]
         return []
 
 
-def _fetch_github_cards(query: str, max_results: int = 3) -> List[Dict[str, str]]:
+def _fetch_github_cards(query: str, max_results: int = 3) -> list[dict[str, str]]:
     """Live GitHub repository search (unauthenticated, low rate limit). [] on failure."""
     import urllib.parse
     try:
@@ -113,7 +112,7 @@ def _fetch_github_cards(query: str, max_results: int = 3) -> List[Dict[str, str]
         return []
 
 
-def generate_tech_market_digest(topic: str = "AI Tech & Market News") -> Dict[str, Any]:
+def generate_tech_market_digest(topic: str = "AI Tech & Market News") -> dict[str, Any]:
     """Builds briefing cards from LIVE arXiv + GitHub queries (FIN-02).
 
     Both sources are keyless. If a source is unreachable its cards are simply
@@ -172,7 +171,7 @@ def _is_public_http_url(url: str) -> bool:
         return False
 
 
-def parse_youtube_content(url: str) -> Dict[str, Any]:
+def parse_youtube_content(url: str) -> dict[str, Any]:
     """Extract metadata from YouTube video/playlist URLs using oEmbed API fallback."""
     try:
         oembed_url = f"https://www.youtube.com/oembed?url={url}&format=json"
@@ -191,7 +190,7 @@ def parse_youtube_content(url: str) -> Dict[str, Any]:
     return {"title": "YouTube Video", "url": url}
 
 
-def scrape_urls(urls: List[str], extract_schema: str = "") -> str:
+def scrape_urls(urls: list[str], extract_schema: str = "") -> str:
     """Scrape a list of URLs and extract fields specified in the schema."""
     try:
         import ollama
@@ -286,7 +285,7 @@ def scrape_table(url: str, table_index: int = 0) -> str:
         return f"Failed to scrape table: {e}"
 
 
-def schedule_scrape(urls: List[str], cron_expr: str) -> str:
+def schedule_scrape(urls: list[str], cron_expr: str) -> str:
     """Schedule a recurring scrape job of URLs using the cron scheduler."""
     from src.tools.scheduler import schedule_task
     goal = f"Scrape URLs: {', '.join(urls)}, extract findings, and save note to memory."

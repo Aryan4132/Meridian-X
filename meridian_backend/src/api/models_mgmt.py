@@ -1,15 +1,16 @@
+import json
 import logging
 import os
-import json
 import urllib.request
-from typing import Optional, List, Dict, Any
+from typing import Any
+
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from database import get_user_profile, save_user_profile, get_ollama_client_host
-from src.core.local_model_manager import local_model_manager, LocalModelConfig, QUANTIZATION_PRESETS
+from database import get_ollama_client_host, get_user_profile, save_user_profile
 from src.core.agent_status_stream import agent_status_stream_manager
+from src.core.local_model_manager import QUANTIZATION_PRESETS, LocalModelConfig, local_model_manager
 
 router = APIRouter(tags=["models"])
 
@@ -18,7 +19,7 @@ class OllamaModelRequest(BaseModel):
 
 class PullModelPayload(BaseModel):
     model_name: str
-    quantization: Optional[str] = None
+    quantization: str | None = None
 
 class EstimateResourcePayload(BaseModel):
     param_count_billion: float = 8.0
@@ -26,25 +27,14 @@ class EstimateResourcePayload(BaseModel):
 
 class CustomLLMConfigRequest(BaseModel):
     base_url: str
-    api_key: Optional[str] = ""
-    model: Optional[str] = "custom-model"
+    api_key: str | None = ""
+    model: str | None = "custom-model"
 
 @router.get("/api/ollama-models")
-def get_ollama_models(host: Optional[str] = None):
+def get_ollama_models(host: str | None = None):
+    from src.core.config import normalize_ollama_host
     models = []
-    if host:
-        if host == "0.0.0.0":
-            ollama_host = "http://127.0.0.1:11434"
-        elif host.startswith("0.0.0.0:"):
-            ollama_host = f"http://127.0.0.1:{host.split(':')[1]}"
-        elif "0.0.0.0" in host:
-            ollama_host = host.replace("0.0.0.0", "127.0.0.1")
-        elif not host.startswith("http://") and not host.startswith("https://"):
-            ollama_host = f"http://{host}"
-        else:
-            ollama_host = host
-    else:
-        ollama_host = get_ollama_client_host()
+    ollama_host = normalize_ollama_host(host) if host else get_ollama_client_host()
 
     try:
         import ollama
@@ -85,7 +75,7 @@ def get_ollama_models(host: Optional[str] = None):
     return {"models": []}
 
 @router.get("/api/provider-models")
-async def get_provider_models(provider: str, host: Optional[str] = None, api_key: Optional[str] = None):
+async def get_provider_models(provider: str, host: str | None = None, api_key: str | None = None):
     provider = provider.lower()
     
     if provider == "ollama":
@@ -319,14 +309,14 @@ async def save_custom_llm_config_api(payload: CustomLLMConfigRequest):
 
 class TaskRoutesPayload(BaseModel):
     enabled: bool
-    routes: Dict[str, Any]
+    routes: dict[str, Any]
 
 class TestTaskRoutePayload(BaseModel):
     prompt: str
 
 @router.get("/api/settings/task-routes")
 def get_task_routes_api():
-    from database import get_task_routing_enabled, get_task_model_routes, DEFAULT_TASK_ROUTES
+    from database import DEFAULT_TASK_ROUTES, get_task_model_routes, get_task_routing_enabled
     return {
         "status": "success",
         "enabled": get_task_routing_enabled(),
@@ -336,7 +326,7 @@ def get_task_routes_api():
 
 @router.post("/api/settings/task-routes")
 def save_task_routes_api(payload: TaskRoutesPayload):
-    from database import set_task_routing_enabled, set_task_model_routes
+    from database import set_task_model_routes, set_task_routing_enabled
     set_task_routing_enabled(payload.enabled)
     set_task_model_routes(payload.routes)
     return {
@@ -347,7 +337,7 @@ def save_task_routes_api(payload: TaskRoutesPayload):
 
 @router.post("/api/settings/task-routes/test")
 def test_task_route_api(payload: TestTaskRoutePayload):
-    from database import get_brain_model, get_api_provider, get_model_source
+    from database import get_api_provider, get_brain_model, get_model_source
     from src.core.loop_planning import resolve_route_for_task
     from src.core.mode import classify_mode
 

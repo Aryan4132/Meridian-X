@@ -1,12 +1,12 @@
-import os
-import time
-import json
 import getpass
-import platform
-import logging
-import threading
-import hmac
 import hashlib
+import hmac
+import json
+import logging
+import os
+import platform
+import threading
+import time
 
 logger = logging.getLogger("meridian_audit")
 
@@ -26,13 +26,13 @@ def get_audit_log_path() -> str:
 
 def _compute_hmac(entry_data: str, prev_hash: str) -> str:
     key = b"MERIDIAN_AUDIT_KEY"
-    return hmac.new(key, f"{prev_hash}:{entry_data}".encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.new(key, f"{prev_hash}:{entry_data}".encode(), hashlib.sha256).hexdigest()
 
 def _get_last_hmac_from_file(log_path: str) -> str:
     """Reads the last recorded HMAC from audit.log to ensure chain continuity across restarts."""
     if os.path.exists(log_path):
         try:
-            with open(log_path, "r", encoding="utf-8") as f:
+            with open(log_path, encoding="utf-8") as f:
                 lines = f.readlines()
                 for line in reversed(lines):
                     line = line.strip()
@@ -60,7 +60,7 @@ def verify_audit_chain(log_path: str = "") -> tuple[bool, str]:
         return True, "Audit log file does not exist yet."
 
     prev_hash = "0" * 64
-    with open(log_path, "r", encoding="utf-8") as f:
+    with open(log_path, encoding="utf-8") as f:
         for i, line in enumerate(f):
             if not line.strip():
                 continue
@@ -101,7 +101,7 @@ def log_sensitive_action(
     details: dict,
     status: str = "SUCCESS",
     _log_path: str = "",
-    _hmac_state: list = [],
+    _hmac_state: list | None = None,
 ):
     """
     Log sensitive operations to audit.log in a structured JSON lines format.

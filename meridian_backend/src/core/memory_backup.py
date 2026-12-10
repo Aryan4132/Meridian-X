@@ -4,17 +4,20 @@ Creates encrypted AES-256-GCM / Fernet scheduled snapshots of SQLite database,
 secrets vault, and temporal memory graphs with point-in-time restore functionality.
 """
 
-import os
-import time
-import json
 import base64
 import hashlib
-import shutil
-from typing import List, Dict, Any, Optional
+import json
+import os
+import time
+from typing import Any
 
 BACKUP_DIR_NAME = "meridian_snapshots"
 
 def _resolve_backup_dir() -> str:
+    override = os.environ.get("MERIDIAN_BACKUP_DIR")
+    if override:
+        os.makedirs(override, exist_ok=True)
+        return override
     try:
         from src.core.history_manager import find_workspace_root
         bdir = os.path.join(find_workspace_root(), BACKUP_DIR_NAME)
@@ -26,7 +29,7 @@ def _resolve_backup_dir() -> str:
     os.makedirs(bdir, exist_ok=True)
     return bdir
 
-def create_encrypted_snapshot(snapshot_label: str = "manual") -> Dict[str, Any]:
+def create_encrypted_snapshot(snapshot_label: str = "manual") -> dict[str, Any]:
     """BUTLER-26: Creates an encrypted snapshot of DB, vault, and memory structures."""
     bdir = _resolve_backup_dir()
     ts = int(time.time())
@@ -69,7 +72,7 @@ def create_encrypted_snapshot(snapshot_label: str = "manual") -> Dict[str, Any]:
         "message": f"Created encrypted memory snapshot '{snapshot_id}'."
     }
 
-def list_memory_snapshots() -> List[Dict[str, Any]]:
+def list_memory_snapshots() -> list[dict[str, Any]]:
     """BUTLER-26: Lists available encrypted Memory Time Machine snapshots."""
     bdir = _resolve_backup_dir()
     snapshots = []
@@ -90,7 +93,7 @@ def list_memory_snapshots() -> List[Dict[str, Any]]:
             })
     return snapshots
 
-def restore_memory_snapshot(snapshot_id: str) -> Dict[str, Any]:
+def restore_memory_snapshot(snapshot_id: str) -> dict[str, Any]:
     """BUTLER-26: Restores database, vault, and memory graphs from an encrypted snapshot."""
     bdir = _resolve_backup_dir()
     snapshot_path = os.path.join(bdir, f"{snapshot_id}.enc")
